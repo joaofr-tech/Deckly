@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Search, RotateCcw, Trash2, CheckCircle2, BookOpen } from 'lucide-react';
 import { db } from '../db/decklyDb';

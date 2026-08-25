@@ -1,4 +1,3 @@
-import React from 'react';
 import { Sparkles, PlusCircle, CheckCircle2, RefreshCw, WifiOff, CloudCheck, LogOut, User as UserIcon } from 'lucide-react';
 import type { SyncState } from '../services/syncEngine';
 

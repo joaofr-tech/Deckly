@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { motion, useMotionValue, useTransform, type PanInfo } from 'framer-motion';
 import { ArrowUp, ArrowDown, Check, Clock } from 'lucide-react';
 import type { WordItem } from '../types/word';

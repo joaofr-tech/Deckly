@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowUp, ArrowDown, Sparkles, Plus, Trophy } from 'lucide-react';
 import { db } from '../db/decklyDb';

@@ -6,7 +6,7 @@ export type SyncState = 'synced' | 'syncing' | 'offline' | 'error';
 
 class SyncEngine {
   private lastSyncKey = 'deckly_last_synced_at';
-  private syncTimeout: NodeJS.Timeout | null = null;
+  private syncTimeout: ReturnType<typeof setTimeout> | null = null;
   private listeners: Set<(state: SyncState, pendingCount: number) => void> = new Set();
   private currentState: SyncState = navigator.onLine ? 'synced' : 'offline';
 
