@@ -56,7 +56,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => subscription.unsubscribe();
   }, []);
 
-  const emailRedirectTo = window.location.origin;
+  // Where the links in the e-mails return to. The final slash is necessary: the server compares this address
+  // with the allowed ones (https://site/**), and sends an address that does not match to another site.
+  const emailRedirectTo = `${window.location.origin}/`;
 
   const signIn = async (email: string, password: string): Promise<SignInResult> => {
     const { error } = await supabase.auth.signInWithPassword({ email, password });

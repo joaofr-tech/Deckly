@@ -52,13 +52,16 @@ describe('the account on the screen', () => {
       fill(email, password);
     };
 
-    it('says that the address has to be confirmed, and that signing in works after it', async () => {
+    it('says that the address has to be confirmed, with a link that returns to the app', async () => {
       cloud.confirmEmail = true;
       await open();
       signUp('new@example.com', 'secret-1');
       expect(await screen.findByText(/we sent a link to/i)).toBeVisible();
       expect(screen.getByText('new@example.com')).toBeVisible();
-      expect(screen.getByRole('button', { name: /send it again/i })).toBeVisible();
+
+      press(/send it again/i);
+      expect(await screen.findByText(/^sent\./i)).toBeVisible();
+      expect(cloud.emails).toEqual(Array(2).fill({ to: 'new@example.com', returnsTo: 'http://localhost:3000/' }));
     });
 
     it('says that the address already has an account', async () => {
@@ -90,6 +93,18 @@ describe('the account on the screen', () => {
       press(/^sign in$/i);
       fill(ACCOUNT.email, ACCOUNT.password);
       expect(await screen.findByRole('button', { name: /send it again/i })).toBeVisible();
+    });
+
+    it('sends a link for a forgotten password, which returns to the app', async () => {
+      await cloud.addUser(ACCOUNT.email, ACCOUNT.password);
+      await open();
+      press(/^sign in$/i);
+      press(/forgot your password/i);
+      const email = screen.getByPlaceholderText('name@example.com');
+      fireEvent.change(email, { target: { value: ACCOUNT.email } });
+      fireEvent.submit(email.closest('form')!);
+      expect(await screen.findByText(/check your email/i)).toBeVisible();
+      expect(cloud.emails).toEqual([{ to: ACCOUNT.email, returnsTo: 'http://localhost:3000/' }]);
     });
 
     it('explains that there is no internet', async () => {

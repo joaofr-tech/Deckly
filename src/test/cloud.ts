@@ -31,6 +31,8 @@ export class Cloud {
   /** The real time. A device may show another one. */
   clock = Date.UTC(2026, 0, 5, 10, 0);
   requests: { method: string; path: string; body: any }[] = [];
+  /** The e-mails with a link. As in the hosted service, the link goes to another site when the address is not allowed. */
+  emails: { to: string; returnsTo: string }[] = [];
   confirmEmail = false;
   reachable = true;
   /** The most rows that one answer brings, whatever the app asks for. The hosted default is 1000. */
@@ -56,7 +58,7 @@ export class Cloud {
 
   async reset() {
     await this.pg.exec('delete from auth.users');
-    Object.assign(this, { clock: Date.UTC(2026, 0, 5, 10, 0), requests: [], confirmEmail: false, reachable: true, maxRows: 1000, onRequest: null, users: [] });
+    Object.assign(this, { clock: Date.UTC(2026, 0, 5, 10, 0), requests: [], emails: [], confirmEmail: false, reachable: true, maxRows: 1000, onRequest: null, users: [] });
     this.sessions.clear();
   }
 
@@ -162,6 +164,11 @@ export class Cloud {
   private async auth(method: string, url: URL, body: any, token: string): Promise<Response> {
     const path = url.pathname.replace('/auth/v1/', '');
     const fail = (status: number, error_code: string, msg: string) => json(status, { code: status, error_code, msg });
+    const sendLink = () => {
+      const address = url.searchParams.get('redirect_to') ?? '';
+      const allowed = address.startsWith('http://localhost:3000/'); // http://localhost:3000/**
+      this.emails.push({ to: body.email, returnsTo: allowed ? address : 'http://another-site.test' });
+    };
 
     if (path === 'token' && url.searchParams.get('grant_type') === 'password') {
       const user = this.users.find(u => u.email === body.email && u.password === body.password);
@@ -180,7 +187,12 @@ export class Cloud {
       // The service does not reveal that an address has an account: it answers with a user that has no identity.
       if (known?.confirmed) return json(200, { id: crypto.randomUUID(), email: body.email, identities: [] });
       const user = known ?? await this.addUser(body.email, body.password, !this.confirmEmail);
+      if (!user.confirmed) sendLink();
       return json(200, user.confirmed ? this.newSession(user, crypto.randomUUID()) : { id: user.id, email: user.email, identities: [{ provider: 'email' }] });
+    }
+    if (path === 'resend' || path === 'recover') {
+      sendLink();
+      return json(200, {});
     }
     if (path === 'logout') {
       const claims = this.claims(token);
