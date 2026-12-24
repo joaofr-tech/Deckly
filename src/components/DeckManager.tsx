@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Search, RotateCcw, Trash2, CheckCircle2, BookOpen } from 'lucide-react';
-import { db } from '../db/decklyDb';
 import { wordsRepo } from '../db/wordsRepository';
 import { syncEngine } from '../services/syncEngine';
 
@@ -13,10 +12,7 @@ export default function DeckManager({ userId }: DeckManagerProps) {
   const [subTab, setSubTab] = useState<'mastered' | 'active'>('mastered');
   const [search, setSearch] = useState('');
 
-  const words = useLiveQuery(
-    () => db.words.where('status').equals(subTab).and(w => !w.is_deleted).toArray(),
-    [subTab]
-  );
+  const words = useLiveQuery(() => wordsRepo.getWords(userId, subTab), [userId, subTab]);
 
   const filteredWords = words?.filter(w =>
     w.word.toLowerCase().includes(search.toLowerCase()) ||

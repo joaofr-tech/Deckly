@@ -1,17 +1,29 @@
-import { db } from './decklyDb';
-import type { WordItem } from '../types/word';
+import { db, GUEST_ID } from './decklyDb';
+import { now } from '../lib/serverClock';
+import type { WordItem, WordStatus } from '../types/word';
+
+/** Every change is later than the version it replaces, whatever this device's clock says. */
+async function change(id: string, fields: Partial<WordItem>): Promise<void> {
+  await db.words.where('id').equals(id).modify(word => {
+    const updated_at = new Date(Math.max(now(), Date.parse(word.updated_at) + 1)).toISOString();
+    Object.assign(word, fields, { updated_at, sync_status: 'pending_sync' });
+  });
+}
+
+const pendingOf = (userId: string) =>
+  db.words.where('sync_status').equals('pending_sync').and(w => w.user_id === userId);
 
 export const wordsRepo = {
   async addWord(userId: string, word: string, notes?: string): Promise<WordItem> {
-    const now = new Date().toISOString();
+    const createdAt = new Date(now()).toISOString();
     const item: WordItem = {
       id: crypto.randomUUID(),
       user_id: userId,
       word: word.trim(),
       notes: notes?.trim() || undefined,
       status: 'active',
-      created_at: now,
-      updated_at: now,
+      created_at: createdAt,
+      updated_at: createdAt,
       is_deleted: false,
       sync_status: 'pending_sync'
     };
@@ -19,69 +31,50 @@ export const wordsRepo = {
     return item;
   },
 
-  async markMastered(id: string): Promise<void> {
-    const now = new Date().toISOString();
-    await db.words.update(id, {
-      status: 'mastered',
-      updated_at: now,
-      sync_status: 'pending_sync'
+  markMastered: (id: string) => change(id, { status: 'mastered' }),
+  requeueWord: (id: string) => change(id, { status: 'active' }),
+  restoreToDeck: (id: string) => change(id, { status: 'active' }),
+  deleteWord: (id: string) => change(id, { is_deleted: true }),
+
+  getWords(userId: string, status: WordStatus): Promise<WordItem[]> {
+    return db.words.where('status').equals(status).and(w => !w.is_deleted && w.user_id === userId).toArray();
+  },
+
+  getPendingSyncWords: (userId: string): Promise<WordItem[]> => pendingOf(userId).toArray(),
+  countPendingSyncWords: (userId: string): Promise<number> => pendingOf(userId).count(),
+
+  /** A word that changed again while it was going up stays pending. */
+  async markWordsSynced(sent: WordItem[]): Promise<void> {
+    const sentVersion = new Map(sent.map(w => [w.id, w.updated_at]));
+    await db.words.where('id').anyOf([...sentVersion.keys()]).modify(word => {
+      if (word.updated_at === sentVersion.get(word.id)) word.sync_status = 'synced';
     });
   },
 
-  async requeueWord(id: string): Promise<void> {
-    const now = new Date().toISOString();
-    await db.words.update(id, {
-      status: 'active',
-      updated_at: now,
-      sync_status: 'pending_sync'
+  async getSyncMark(userId: string): Promise<number> {
+    return (await db.syncMarks.get(userId))?.server_seq ?? 0;
+  },
+
+  /** Saves what came from the server together with how far this device has read. */
+  async saveServerWords(userId: string, words: WordItem[], serverSeq: number): Promise<void> {
+    await db.transaction('rw', db.words, db.syncMarks, async () => {
+      const local = await db.words.bulkGet(words.map(w => w.id));
+      // A pending word is about to go up. The server then says which version won.
+      const settled = words.filter((_, i) => local[i]?.sync_status !== 'pending_sync');
+      await db.words.bulkPut(settled.map(w => ({ ...w, sync_status: 'synced' as const })));
+      await db.syncMarks.put({ user_id: userId, server_seq: serverSeq });
     });
   },
 
-  async restoreToDeck(id: string): Promise<void> {
-    const now = new Date().toISOString();
-    await db.words.update(id, {
-      status: 'active',
-      updated_at: now,
-      sync_status: 'pending_sync'
+  async claimGuestWords(userId: string): Promise<void> {
+    await db.words.where('user_id').equals(GUEST_ID).modify({ user_id: userId, sync_status: 'pending_sync' });
+  },
+
+  /** Removes an account from this device. Words that never went up stay, hidden, until it signs in here again. */
+  async forgetAccount(userId: string): Promise<void> {
+    await db.transaction('rw', db.words, db.syncMarks, async () => {
+      await db.words.where('user_id').equals(userId).and(w => w.sync_status === 'synced').delete();
+      await db.syncMarks.delete(userId);
     });
-  },
-
-  async deleteWord(id: string): Promise<void> {
-    const now = new Date().toISOString();
-    await db.words.update(id, {
-      is_deleted: true,
-      updated_at: now,
-      sync_status: 'pending_sync'
-    });
-  },
-
-  async getPendingSyncWords(): Promise<WordItem[]> {
-    return db.words.where('sync_status').equals('pending_sync').toArray();
-  },
-
-  async markWordsSynced(ids: string[]): Promise<void> {
-    await db.transaction('rw', db.words, async () => {
-      for (const id of ids) {
-        await db.words.update(id, { sync_status: 'synced' });
-      }
-    });
-  },
-
-  async upsertRemoteWords(remoteWords: WordItem[]): Promise<void> {
-    await db.transaction('rw', db.words, async () => {
-      for (const remote of remoteWords) {
-        const local = await db.words.get(remote.id);
-        if (!local || new Date(remote.updated_at) >= new Date(local.updated_at)) {
-          await db.words.put({
-            ...remote,
-            sync_status: 'synced'
-          });
-        }
-      }
-    });
-  },
-
-  async clearUserStore(): Promise<void> {
-    await db.words.clear();
   }
 };

@@ -1,48 +1,72 @@
 import { useState, useEffect } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Header, { type TabType } from './components/Header';
 import StudyDeck from './components/StudyDeck';
 import AddWordForm from './components/AddWordForm';
 import DeckManager from './components/DeckManager';
 import AuthModal from './components/AuthModal';
+import { GUEST_ID } from './db/decklyDb';
+import { wordsRepo } from './db/wordsRepository';
 import { syncEngine, type SyncState } from './services/syncEngine';
 
+const LOOK_FOR_NEWS_MS = 30_000;
+
 function MainApp() {
-  const { user, signOut } = useAuth();
+  const { user, hasSession, linkResult, clearLinkResult, signOut } = useAuth();
   const [activeTab, setActiveTab] = useState<TabType>('study');
-  const [syncState, setSyncState] = useState<SyncState>(navigator.onLine ? 'synced' : 'offline');
-  const [pendingCount, setPendingCount] = useState(0);
+  const [engineState, setEngineState] = useState<SyncState>('syncing');
   const [isAuthOpen, setIsAuthOpen] = useState(false);
 
-  const activeUserId = user?.id || 'local-guest';
+  const activeUserId = user?.id ?? GUEST_ID;
+  const pendingCount = useLiveQuery(() => wordsRepo.countPendingSyncWords(activeUserId), [activeUserId]) ?? 0;
+
+  let syncState: SyncState = user ? engineState : 'signed-out';
+  if (syncState === 'synced' && pendingCount > 0) syncState = 'syncing'; // a change waits for the next sync
+
+  useEffect(() => syncEngine.subscribe(setEngineState), []);
 
   useEffect(() => {
-    const unsubscribe = syncEngine.subscribe((state, count) => {
-      setSyncState(state);
-      setPendingCount(count);
-    });
+    const userId = user?.id;
+    if (!userId) return;
 
-    if (user?.id) {
-      syncEngine.syncAll(user.id);
-    }
-
-    const handleOnline = () => {
-      if (user?.id) syncEngine.syncAll(user.id);
+    const sync = () => { syncEngine.syncAll(userId); };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') syncEngine.restart(userId);
+      else syncEngine.flush(userId);
     };
+    sync();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('focus', sync);
+    window.addEventListener('online', sync);
+    window.addEventListener('offline', sync);
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') sync();
+    }, LOOK_FOR_NEWS_MS);
 
-    window.addEventListener('online', handleOnline);
     return () => {
-      unsubscribe();
-      window.removeEventListener('online', handleOnline);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('focus', sync);
+      window.removeEventListener('online', sync);
+      window.removeEventListener('offline', sync);
+      clearInterval(timer);
     };
-  }, [user?.id]);
+  }, [user?.id, hasSession]);
 
   const handleManualSync = () => {
-    if (user?.id) {
-      syncEngine.syncAll(user.id);
-    } else {
-      setIsAuthOpen(true);
-    }
+    if (syncState === 'signed-out') setIsAuthOpen(true);
+    else syncEngine.syncAll(activeUserId);
+  };
+
+  const handleSignOut = async () => {
+    const countWaiting = () => wordsRepo.countPendingSyncWords(activeUserId);
+    if (await countWaiting() > 0) await syncEngine.syncAll(activeUserId);
+
+    const left = await countWaiting();
+    const warning =
+      `${left === 1 ? '1 word has' : `${left} words have`} changes that did not go up yet. ` +
+      'They stay on this device, hidden, and go up when you sign in here again. Sign out anyway?';
+    if (left === 0 || window.confirm(warning)) await signOut();
   };
 
   return (
@@ -53,7 +77,7 @@ function MainApp() {
         syncState={syncState}
         pendingCount={pendingCount}
         userEmail={user?.email}
-        onLogout={signOut}
+        onLogout={handleSignOut}
         onOpenAuth={() => setIsAuthOpen(true)}
         onManualSync={handleManualSync}
       />
@@ -66,7 +90,15 @@ function MainApp() {
         {activeTab === 'mastered' && <DeckManager userId={activeUserId} />}
       </main>
 
-      <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
+      {(isAuthOpen || linkResult) && (
+        <AuthModal
+          key={linkResult ?? 'manual'}
+          onClose={() => {
+            setIsAuthOpen(false);
+            clearLinkResult();
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowUp, ArrowDown, Sparkles, Plus, Trophy } from 'lucide-react';
-import { db } from '../db/decklyDb';
 import { wordsRepo } from '../db/wordsRepository';
 import { syncEngine } from '../services/syncEngine';
 import SwipeCard from './SwipeCard';
@@ -13,10 +12,7 @@ interface StudyDeckProps {
 }
 
 export default function StudyDeck({ userId, onNavigateToAdd }: StudyDeckProps) {
-  const activeWords = useLiveQuery(
-    () => db.words.where('status').equals('active').and(w => !w.is_deleted).toArray(),
-    []
-  );
+  const activeWords = useLiveQuery(() => wordsRepo.getWords(userId, 'active'), [userId]);
 
   const [currentCard, setCurrentCard] = useState<WordItem | null>(null);
 
@@ -30,8 +26,9 @@ export default function StudyDeck({ userId, onNavigateToAdd }: StudyDeckProps) {
     setCurrentCard(candidates[randomIndex]);
   }, []);
 
+  // Also when the card on the screen left the deck on another device.
   useEffect(() => {
-    if (activeWords && activeWords.length > 0 && !currentCard) {
+    if (activeWords && !activeWords.some(w => w.id === currentCard?.id)) {
       pickRandomCard(activeWords);
     }
   }, [activeWords, currentCard, pickRandomCard]);
