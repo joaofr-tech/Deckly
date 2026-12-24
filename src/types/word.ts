@@ -5,7 +5,7 @@ export interface WordItem {
   id: string;
   user_id: string;
   word: string;
-  notes?: string;
+  notes?: string | null;
   status: WordStatus;
   created_at: string;
   updated_at: string;

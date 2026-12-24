@@ -1,0 +1,34 @@
+# A local copy of the server, for the two-device test: supabase start, then npm run test:e2e.
+# What is not here keeps the default of the Supabase CLI.
+project_id = "deckly"
+
+[api]
+max_rows = 1000 # as in a hosted project
+
+[db]
+major_version = 17
+
+[auth]
+site_url = "http://localhost:3000" # as in a new hosted project: the app has to send its own address
+additional_redirect_urls = ["http://127.0.0.1:4173/**"]
+
+[auth.rate_limit]
+email_sent = 1000
+
+[auth.email]
+enable_confirmations = true
+
+[realtime]
+enabled = false
+
+[storage]
+enabled = false
+
+[edge_runtime]
+enabled = false
+
+[analytics]
+enabled = false
+
+[studio]
+enabled = false

@@ -1,4 +1,4 @@
-import { Sparkles, PlusCircle, CheckCircle2, RefreshCw, WifiOff, CloudCheck, LogOut, User as UserIcon } from 'lucide-react';
+import { Sparkles, PlusCircle, CheckCircle2, RefreshCw, WifiOff, CloudAlert, CloudCheck, CloudOff, LogOut, User as UserIcon } from 'lucide-react';
 import type { SyncState } from '../services/syncEngine';
 
 export type TabType = 'study' | 'add' | 'mastered';
@@ -14,6 +14,14 @@ interface HeaderProps {
   onManualSync?: () => void;
 }
 
+const SYNC_TITLE: Record<SyncState, string> = {
+  synced: 'All your words are saved in your account.',
+  syncing: 'Saving your words and looking for new ones.',
+  offline: 'No internet. Your words are safe on this device and go up later.',
+  error: "Couldn't sync. Your words are safe on this device. Tap to try again.",
+  'signed-out': 'Your words are only on this device. Sign in to see them on the others.'
+};
+
 export default function Header({
   activeTab,
   onTabChange,
@@ -24,9 +32,11 @@ export default function Header({
   onOpenAuth,
   onManualSync
 }: HeaderProps) {
+  const waiting = pendingCount > 0 ? ` (${pendingCount})` : '';
+
   return (
     <header className="w-full max-w-2xl mx-auto px-4 py-4 flex flex-col gap-3">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white shadow-lg shadow-indigo-500/20">
             D
@@ -37,8 +47,8 @@ export default function Header({
         <div className="flex items-center gap-2">
           <button
             onClick={onManualSync}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800 border border-slate-700 text-slate-300 transition-colors hover:border-slate-600"
-            title="Sync status"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap bg-slate-800 border border-slate-700 text-slate-300 transition-colors hover:border-slate-600"
+            title={SYNC_TITLE[syncState]}
           >
             {syncState === 'synced' && (
               <>
@@ -52,12 +62,22 @@ export default function Header({
                 <span className="text-blue-400">Syncing...</span>
               </>
             )}
-            {(syncState === 'offline' || syncState === 'error') && (
+            {syncState === 'offline' && (
               <>
                 <WifiOff className="w-3.5 h-3.5 text-amber-400" />
-                <span className="text-amber-400">
-                  {pendingCount > 0 ? `Offline (${pendingCount})` : 'Offline'}
-                </span>
+                <span className="text-amber-400">Offline{waiting}</span>
+              </>
+            )}
+            {syncState === 'error' && (
+              <>
+                <CloudAlert className="w-3.5 h-3.5 text-amber-400" />
+                <span className="text-amber-400">Not synced{waiting}</span>
+              </>
+            )}
+            {syncState === 'signed-out' && (
+              <>
+                <CloudOff className="w-3.5 h-3.5 text-slate-400" />
+                <span>{userEmail ? 'Sign in to sync' : 'On this device'}{waiting}</span>
               </>
             )}
           </button>
@@ -76,9 +96,9 @@ export default function Header({
           ) : (
             <button
               onClick={onOpenAuth}
-              className="flex items-center gap-1 text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-lg font-medium transition"
+              className="flex items-center gap-1 text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition"
             >
-              <UserIcon className="w-3.5 h-3.5" />
+              <UserIcon className="hidden sm:block w-3.5 h-3.5" />
               <span>Sign In</span>
             </button>
           )}
