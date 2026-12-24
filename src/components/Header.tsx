@@ -1,14 +1,30 @@
-import { Sparkles, PlusCircle, CheckCircle2, RefreshCw, WifiOff, CloudAlert, CloudCheck, CloudOff, LogOut, User as UserIcon } from 'lucide-react';
+import {
+  BookOpen,
+  CloudAlert,
+  CloudOff,
+  Layers,
+  LogOut,
+  Moon,
+  Plus,
+  RefreshCw,
+  Sun,
+  WifiOff,
+} from 'lucide-react';
 import type { SyncState } from '../services/syncEngine';
+import type { Theme } from '../lib/theme';
+import BrandMark from './BrandMark';
 
-export type TabType = 'study' | 'add' | 'mastered';
+export type TabType = 'study' | 'add' | 'deck';
 
 interface HeaderProps {
   activeTab: TabType;
   onTabChange: (tab: TabType) => void;
+  activeCount?: number;
   syncState: SyncState;
   pendingCount: number;
   userEmail?: string | null;
+  theme: Theme;
+  onToggleTheme: () => void;
   onLogout: () => void;
   onOpenAuth: () => void;
   onManualSync?: () => void;
@@ -19,128 +35,155 @@ const SYNC_TITLE: Record<SyncState, string> = {
   syncing: 'Saving your words and looking for new ones.',
   offline: 'No internet. Your words are safe on this device and go up later.',
   error: "Couldn't sync. Your words are safe on this device. Tap to try again.",
-  'signed-out': 'Your words are only on this device. Sign in to see them on the others.'
+  'signed-out': 'Your words are only on this device. Sign in to see them on the others.',
 };
+
+const NAV_ITEMS: { id: TabType; label: string; icon: typeof Layers }[] = [
+  { id: 'study', label: 'Study', icon: Layers },
+  { id: 'add', label: 'Add', icon: Plus },
+  { id: 'deck', label: 'Deck', icon: BookOpen },
+];
 
 export default function Header({
   activeTab,
   onTabChange,
+  activeCount = 0,
   syncState,
   pendingCount,
   userEmail,
+  theme,
+  onToggleTheme,
   onLogout,
   onOpenAuth,
-  onManualSync
+  onManualSync,
 }: HeaderProps) {
   const waiting = pendingCount > 0 ? ` (${pendingCount})` : '';
 
   return (
-    <header className="w-full max-w-2xl mx-auto px-4 py-4 flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white shadow-lg shadow-indigo-500/20">
-            D
-          </div>
-          <span className="font-extrabold text-xl tracking-tight text-white">Deckly</span>
-        </div>
-
-        <div className="flex items-center gap-2">
+    <>
+      <header className="sticky top-0 z-30 w-full chrome-surface border-b border-line">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 h-12 sm:h-14 flex items-center justify-between gap-3">
           <button
-            onClick={onManualSync}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap bg-slate-800 border border-slate-700 text-slate-300 transition-colors hover:border-slate-600"
-            title={SYNC_TITLE[syncState]}
+            type="button"
+            onClick={() => onTabChange('study')}
+            className="flex items-center gap-2 text-ink hover:opacity-80 transition-opacity rounded-md py-1"
           >
-            {syncState === 'synced' && (
-              <>
-                <CloudCheck className="w-3.5 h-3.5 text-emerald-400" />
-                <span className="text-emerald-400">Synced</span>
-              </>
-            )}
-            {syncState === 'syncing' && (
-              <>
-                <RefreshCw className="w-3.5 h-3.5 text-blue-400 animate-spin" />
-                <span className="text-blue-400">Syncing...</span>
-              </>
-            )}
-            {syncState === 'offline' && (
-              <>
-                <WifiOff className="w-3.5 h-3.5 text-amber-400" />
-                <span className="text-amber-400">Offline{waiting}</span>
-              </>
-            )}
-            {syncState === 'error' && (
-              <>
-                <CloudAlert className="w-3.5 h-3.5 text-amber-400" />
-                <span className="text-amber-400">Not synced{waiting}</span>
-              </>
-            )}
-            {syncState === 'signed-out' && (
-              <>
-                <CloudOff className="w-3.5 h-3.5 text-slate-400" />
-                <span>{userEmail ? 'Sign in to sync' : 'On this device'}{waiting}</span>
-              </>
-            )}
+            <BrandMark className="w-[22px] h-[22px] shrink-0" />
+            <span className="font-semibold text-[15px] tracking-[-0.02em]">Deckly</span>
           </button>
 
-          {userEmail ? (
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-400 hidden sm:inline max-w-[120px] truncate">{userEmail}</span>
-              <button
-                onClick={onLogout}
-                className="p-1.5 rounded-lg bg-slate-800 text-slate-400 hover:text-rose-400 hover:bg-slate-700 transition"
-                title="Sign out"
-              >
-                <LogOut className="w-4 h-4" />
-              </button>
-            </div>
-          ) : (
+          <div className="flex items-center gap-1 sm:gap-1.5">
             <button
-              onClick={onOpenAuth}
-              className="flex items-center gap-1 text-xs bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition"
+              type="button"
+              onClick={onManualSync}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap text-secondary hover:text-ink hover:bg-subtle transition-colors"
+              title={SYNC_TITLE[syncState]}
             >
-              <UserIcon className="hidden sm:block w-3.5 h-3.5" />
-              <span>Sign In</span>
+              {syncState === 'synced' && (
+                <>
+                  <span className="w-1.5 h-1.5 rounded-full bg-learned shrink-0" aria-hidden="true" />
+                  <span>Synced</span>
+                </>
+              )}
+              {syncState === 'syncing' && (
+                <>
+                  <RefreshCw className="w-3.5 h-3.5 text-accent animate-spin shrink-0" />
+                  <span>Syncing...</span>
+                </>
+              )}
+              {syncState === 'offline' && (
+                <>
+                  <WifiOff className="w-3.5 h-3.5 text-later shrink-0" />
+                  <span className="text-later">Offline{waiting}</span>
+                </>
+              )}
+              {syncState === 'error' && (
+                <>
+                  <CloudAlert className="w-3.5 h-3.5 text-later shrink-0" />
+                  <span className="text-later">Not synced{waiting}</span>
+                </>
+              )}
+              {syncState === 'signed-out' && (
+                <>
+                  <CloudOff className="w-3.5 h-3.5 text-muted shrink-0" />
+                  <span>{userEmail ? 'Sign in to sync' : 'On this device'}{waiting}</span>
+                </>
+              )}
             </button>
-          )}
-        </div>
-      </div>
 
-      {/* Tabs */}
-      <nav className="flex items-center justify-center p-1 bg-slate-800/80 backdrop-blur rounded-xl border border-slate-700/60">
-        <button
-          onClick={() => onTabChange('study')}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-all ${
-            activeTab === 'study'
-              ? 'bg-indigo-600 text-white shadow-md'
-              : 'text-slate-400 hover:text-slate-200'
-          }`}
-        >
-          <Sparkles className="w-3.5 h-3.5" />
-          Study
-        </button>
-        <button
-          onClick={() => onTabChange('add')}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-all ${
-            activeTab === 'add'
-              ? 'bg-indigo-600 text-white shadow-md'
-              : 'text-slate-400 hover:text-slate-200'
-          }`}
-        >
-          <PlusCircle className="w-3.5 h-3.5" />
-          Add Words
-        </button>
-        <button
-          onClick={() => onTabChange('mastered')}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-all ${
-            activeTab === 'mastered'
-              ? 'bg-indigo-600 text-white shadow-md'
-              : 'text-slate-400 hover:text-slate-200'
-          }`}
-        >
-          <CheckCircle2 className="w-3.5 h-3.5" />
-          Mastered
-        </button>
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-secondary hover:text-ink hover:bg-subtle transition-colors"
+            >
+              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+
+            {userEmail ? (
+              <div className="flex items-center gap-1 pl-0.5">
+                <span className="text-xs text-muted hidden lg:inline max-w-[136px] truncate mr-1">
+                  {userEmail}
+                </span>
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-secondary hover:text-danger hover:bg-danger/10 transition-colors"
+                  title="Sign out"
+                  aria-label="Sign out"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="ml-0.5 text-xs font-medium bg-ink text-surface hover:opacity-90 active:scale-[0.98] px-3 py-1.5 rounded-lg whitespace-nowrap transition"
+              >
+                Sign In
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <nav
+        aria-label="Main navigation"
+        className="fixed bottom-0 inset-x-0 z-30 chrome-surface border-t border-line pb-[env(safe-area-inset-bottom)] sm:fixed sm:top-0 sm:bottom-auto sm:left-1/2 sm:-translate-x-1/2 sm:inset-x-auto sm:z-40 sm:h-14 sm:bg-transparent sm:backdrop-blur-none sm:border-0 sm:pb-0"
+      >
+        <div className="grid grid-cols-3 h-14 max-w-md mx-auto px-2 sm:flex sm:items-center sm:gap-1 sm:h-full sm:max-w-none sm:px-0">
+          {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+            const active = activeTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => onTabChange(id)}
+                aria-current={active ? 'page' : undefined}
+                className={`flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 rounded-lg transition-colors active:scale-[0.97] sm:px-3 sm:py-1.5 ${
+                  active
+                    ? 'text-accent sm:text-ink sm:bg-subtle font-medium'
+                    : 'text-muted sm:text-secondary hover:text-ink sm:hover:bg-subtle/60 font-normal'
+                }`}
+              >
+                <Icon className="w-[18px] h-[18px] sm:hidden" strokeWidth={active ? 2.1 : 1.75} />
+                <span className="text-[11px] sm:text-[13px] leading-none">{label}</span>
+                {id === 'study' && activeCount > 0 && (
+                  <span
+                    className={`hidden sm:inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[11px] tabular-nums ${
+                      active ? 'bg-surface text-ink' : 'bg-subtle text-secondary'
+                    }`}
+                  >
+                    {activeCount}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </nav>
-    </header>
+    </>
   );
 }

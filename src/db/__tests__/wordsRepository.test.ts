@@ -37,12 +37,27 @@ describe('wordsRepository', () => {
     expect(updated?.status).toBe('active');
   });
 
-  it('soft deletes a word', async () => {
+  it('soft deletes and restores a word', async () => {
     const item = await wordsRepo.addWord('test-user', 'obsolete');
     await wordsRepo.deleteWord(item.id);
 
     const updated = await db.words.get(item.id);
     expect(updated?.is_deleted).toBe(true);
+    expect(updated?.sync_status).toBe('pending_sync');
+
+    await wordsRepo.undoDelete(item.id);
+    const restored = await db.words.get(item.id);
+    expect(restored?.is_deleted).toBe(false);
+    expect(restored?.sync_status).toBe('pending_sync');
+  });
+
+  it('updates word text and notes with pending_sync', async () => {
+    const item = await wordsRepo.addWord('test-user', 'candd', 'old');
+    await wordsRepo.updateWord(item.id, 'candid', 'honest and direct');
+
+    const updated = await db.words.get(item.id);
+    expect(updated?.word).toBe('candid');
+    expect(updated?.notes).toBe('honest and direct');
     expect(updated?.sync_status).toBe('pending_sync');
   });
 });

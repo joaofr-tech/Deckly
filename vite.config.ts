@@ -12,8 +12,8 @@ export default defineConfig({
         name: 'Deckly - English Vocabulary Deck',
         short_name: 'Deckly',
         description: 'Offline-first vocabulary flashcards with gesture review and cloud sync',
-        theme_color: '#0f172a',
-        background_color: '#0f172a',
+        theme_color: '#F5F6F8',
+        background_color: '#F5F6F8',
         display: 'standalone',
         orientation: 'portrait',
         icons: [

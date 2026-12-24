@@ -2,14 +2,26 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.ico" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <meta name="theme-color" content="#0f172a" />
-    <meta name="description" content="Deckly - Offline-first English vocabulary flashcards" />
+    <link rel="icon" type="image/svg+xml" href="/masked-icon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#F5F6F8" />
+    <meta name="description" content="Deckly — Personal English vocabulary flashcards with offline sync" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <title>Deckly - Vocabulary Deck</title>
+    <title>Deckly</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('deckly_theme');
+          if (saved === 'dark') {
+            document.documentElement.classList.add('dark');
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', '#111214');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-slate-950 text-slate-100 antialiased selection:bg-indigo-500 selection:text-white">
+  <body class="bg-canvas text-ink antialiased selection:bg-accent/20 selection:text-ink">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

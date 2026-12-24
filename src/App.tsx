@@ -4,22 +4,29 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import Header, { type TabType } from './components/Header';
 import StudyDeck from './components/StudyDeck';
 import AddWordForm from './components/AddWordForm';
-import DeckManager from './components/DeckManager';
+import DeckManager, { type DeckFilter } from './components/DeckManager';
 import AuthModal from './components/AuthModal';
 import { GUEST_ID } from './db/decklyDb';
 import { wordsRepo } from './db/wordsRepository';
 import { syncEngine, type SyncState } from './services/syncEngine';
+import { useTheme } from './lib/theme';
 
 const LOOK_FOR_NEWS_MS = 30_000;
 
 function MainApp() {
   const { user, hasSession, linkResult, clearLinkResult, signOut } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const [activeTab, setActiveTab] = useState<TabType>('study');
+  const [deckFilter, setDeckFilter] = useState<DeckFilter>('active');
   const [engineState, setEngineState] = useState<SyncState>('syncing');
   const [isAuthOpen, setIsAuthOpen] = useState(false);
 
   const activeUserId = user?.id ?? GUEST_ID;
   const pendingCount = useLiveQuery(() => wordsRepo.countPendingSyncWords(activeUserId), [activeUserId]) ?? 0;
+  const activeCount = useLiveQuery(
+    async () => (await wordsRepo.getWords(activeUserId, 'active')).length,
+    [activeUserId]
+  ) ?? 0;
 
   let syncState: SyncState = user ? engineState : 'signed-out';
   if (syncState === 'synced' && pendingCount > 0) syncState = 'syncing'; // a change waits for the next sync
@@ -69,25 +76,46 @@ function MainApp() {
     if (left === 0 || window.confirm(warning)) await signOut();
   };
 
+  const openDeck = (filter: DeckFilter = 'active') => {
+    setDeckFilter(filter);
+    setActiveTab('deck');
+  };
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center">
+    <div className="min-h-[100svh] bg-canvas text-ink flex flex-col">
       <Header
         activeTab={activeTab}
-        onTabChange={setActiveTab}
+        onTabChange={tab => {
+          if (tab === 'deck') setDeckFilter('active');
+          setActiveTab(tab);
+        }}
+        activeCount={activeCount}
         syncState={syncState}
         pendingCount={pendingCount}
         userEmail={user?.email}
+        theme={theme}
+        onToggleTheme={toggleTheme}
         onLogout={handleSignOut}
         onOpenAuth={() => setIsAuthOpen(true)}
         onManualSync={handleManualSync}
       />
 
-      <main className="w-full flex-1 flex flex-col items-center justify-center p-2">
+      <main className="w-full flex-1 flex flex-col">
         {activeTab === 'study' && (
-          <StudyDeck userId={activeUserId} onNavigateToAdd={() => setActiveTab('add')} />
+          <StudyDeck
+            userId={activeUserId}
+            onNavigateToAdd={() => setActiveTab('add')}
+            onNavigateToMastered={() => openDeck('mastered')}
+          />
         )}
         {activeTab === 'add' && <AddWordForm userId={activeUserId} />}
-        {activeTab === 'mastered' && <DeckManager userId={activeUserId} />}
+        {activeTab === 'deck' && (
+          <DeckManager
+            userId={activeUserId}
+            initialFilter={deckFilter}
+            onNavigateToAdd={() => setActiveTab('add')}
+          />
+        )}
       </main>
 
       {(isAuthOpen || linkResult) && (

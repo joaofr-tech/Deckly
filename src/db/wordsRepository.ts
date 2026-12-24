@@ -34,10 +34,17 @@ export const wordsRepo = {
   markMastered: (id: string) => change(id, { status: 'mastered' }),
   requeueWord: (id: string) => change(id, { status: 'active' }),
   restoreToDeck: (id: string) => change(id, { status: 'active' }),
+  updateWord: (id: string, word: string, notes?: string) =>
+    change(id, { word: word.trim(), notes: notes?.trim() || undefined }),
   deleteWord: (id: string) => change(id, { is_deleted: true }),
+  undoDelete: (id: string) => change(id, { is_deleted: false }),
 
   getWords(userId: string, status: WordStatus): Promise<WordItem[]> {
     return db.words.where('status').equals(status).and(w => !w.is_deleted && w.user_id === userId).toArray();
+  },
+
+  getAllWords(userId: string): Promise<WordItem[]> {
+    return db.words.where('user_id').equals(userId).and(w => !w.is_deleted).toArray();
   },
 
   getPendingSyncWords: (userId: string): Promise<WordItem[]> => pendingOf(userId).toArray(),
