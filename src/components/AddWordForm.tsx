@@ -1,5 +1,6 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { Plus, Check, CornerDownLeft, Sparkles } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { Check, Plus, X } from 'lucide-react';
 import { wordsRepo } from '../db/wordsRepository';
 import { syncEngine } from '../services/syncEngine';
 import type { WordItem } from '../types/word';
@@ -15,24 +16,44 @@ export default function AddWordForm({ userId, onWordAdded }: AddWordFormProps) {
   const [recentWords, setRecentWords] = useState<WordItem[]>([]);
   const [justAdded, setJustAdded] = useState(false);
   const wordInputRef = useRef<HTMLInputElement>(null);
+  const addedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const existingWords = useLiveQuery(() => wordsRepo.getAllWords(userId), [userId]);
 
   useEffect(() => {
     wordInputRef.current?.focus();
+    return () => {
+      if (addedTimerRef.current) clearTimeout(addedTimerRef.current);
+    };
   }, []);
 
-  const handleSave = async () => {
-    if (!word.trim()) return;
+  const duplicateMatch = useMemo(() => {
+    const query = word.trim().toLowerCase();
+    if (!query || !existingWords) return null;
+    return existingWords.find(item => item.word.toLowerCase() === query) ?? null;
+  }, [existingWords, word]);
 
-    const saved = await wordsRepo.addWord(userId, word.trim(), notes.trim());
-    setRecentWords(prev => [saved, ...prev.slice(0, 7)]);
+  const handleSave = async () => {
+    const trimmed = word.trim();
+    if (!trimmed) return;
+
+    const saved = await wordsRepo.addWord(userId, trimmed, notes.trim());
+    setRecentWords(prev => [saved, ...prev.slice(0, 9)]);
     setWord('');
     setNotes('');
     setJustAdded(true);
-    setTimeout(() => setJustAdded(false), 1200);
+    if (addedTimerRef.current) clearTimeout(addedTimerRef.current);
+    addedTimerRef.current = setTimeout(() => setJustAdded(false), 1100);
 
     syncEngine.triggerDebouncedSync(userId);
-    if (onWordAdded) onWordAdded(saved);
+    onWordAdded?.(saved);
     wordInputRef.current?.focus();
+  };
+
+  const handleRemoveRecent = async (id: string) => {
+    await wordsRepo.deleteWord(id);
+    setRecentWords(prev => prev.filter(item => item.id !== id));
+    syncEngine.triggerDebouncedSync(userId);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -47,107 +68,122 @@ export default function AddWordForm({ userId, onWordAdded }: AddWordFormProps) {
   };
 
   return (
-    <div className="w-full max-w-md mx-auto px-4 py-6 flex flex-col gap-6">
-      <div className="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-6 shadow-xl backdrop-blur">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-indigo-400" />
-            <h2 className="text-lg font-bold text-white">Quick Add</h2>
-          </div>
-          <span className="text-[10px] text-slate-400 bg-slate-900 px-2 py-1 rounded border border-slate-700">
-            Series Mode
-          </span>
+    <div className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10 pb-24 sm:pb-12 flex flex-col gap-8">
+      <div>
+        <h1 className="text-xl font-semibold tracking-[-0.02em] text-ink">Add words</h1>
+        <p className="text-sm text-secondary mt-1">
+          Save words as you watch or read.
+        </p>
+      </div>
+
+      {/* Unified paper-card composer */}
+      <div className="bg-surface border border-line rounded-2xl shadow-card overflow-hidden focus-within:border-line-strong transition-colors">
+        <div className="px-5 pt-4 pb-3">
+          <label htmlFor="add-word-input" className="sr-only">
+            English word or phrase
+          </label>
+          <input
+            id="add-word-input"
+            ref={wordInputRef}
+            type="text"
+            value={word}
+            onChange={e => setWord(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="English word or phrase..."
+            autoComplete="off"
+            className="w-full bg-transparent text-lg font-medium text-ink placeholder:text-muted focus:outline-none tracking-[-0.01em]"
+          />
         </div>
 
-        <div className="space-y-3">
-          <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1.5">
-              English Word or Phrase
-            </label>
-            <div className="relative">
-              <input
-                ref={wordInputRef}
-                type="text"
-                value={word}
-                onChange={e => setWord(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="Type English word..."
-                className="w-full px-4 py-3 bg-slate-900 border border-slate-700 rounded-xl text-white font-medium placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-base transition"
-              />
-              <div className="absolute right-3 top-3.5 flex items-center gap-1 text-[11px] text-slate-500">
-                <CornerDownLeft className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Enter</span>
-              </div>
-            </div>
-          </div>
+        <div className="mx-5 border-t border-line" />
 
-          <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1.5">
-              Optional Note / Context (e.g. Severance S2E4)
-            </label>
-            <input
-              type="text"
-              value={notes}
-              onChange={e => setNotes(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="Context / definition (optional)..."
-              className="w-full px-3.5 py-2 bg-slate-900/70 border border-slate-700/80 rounded-lg text-slate-300 text-xs placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
-            />
-          </div>
+        <div className="px-5 py-3">
+          <label htmlFor="add-note-input" className="sr-only">
+            Note or context
+          </label>
+          <input
+            id="add-note-input"
+            type="text"
+            value={notes}
+            onChange={e => setNotes(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="Meaning, translation, or context (optional)"
+            className="w-full bg-transparent text-base sm:text-sm text-secondary placeholder:text-muted focus:outline-none"
+          />
+        </div>
 
-          <div className="flex items-center justify-between pt-2">
-            <span className="text-[11px] text-slate-500">
-              Press <kbd className="px-1 py-0.5 bg-slate-900 rounded border border-slate-700 text-slate-400">Esc</kbd> to clear
-            </span>
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={!word.trim()}
-              className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold transition ${
-                justAdded
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-40 disabled:hover:bg-indigo-600'
-              }`}
-            >
-              {justAdded ? (
-                <>
-                  <Check className="w-4 h-4" /> Added!
-                </>
-              ) : (
-                <>
-                  <Plus className="w-4 h-4" /> Add to Deck
-                </>
-              )}
-            </button>
+        {duplicateMatch && (
+          <div className="px-5 pb-3 text-xs text-later" role="status">
+            {duplicateMatch.status === 'active'
+              ? 'Already in your active deck.'
+              : 'Already in mastered. Saving adds a new card.'}
           </div>
+        )}
+
+        <div className="px-5 py-3 bg-canvas/60 border-t border-line flex items-center justify-between gap-3">
+          <span className="text-xs text-muted hidden sm:inline">
+            Enter to add, Esc to clear
+          </span>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={!word.trim()}
+            className={`ml-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium active:scale-[0.98] transition-colors duration-150 ${
+              justAdded
+                ? 'bg-learned text-white'
+                : 'bg-accent hover:bg-accent-hover text-white disabled:opacity-40 disabled:hover:bg-accent'
+            }`}
+          >
+            {justAdded ? (
+              <>
+                <Check className="w-4 h-4" />
+                Added
+              </>
+            ) : (
+              <>
+                <Plus className="w-4 h-4" />
+                Add word
+              </>
+            )}
+          </button>
         </div>
       </div>
 
-      {/* Recent Words Section */}
+      {/* Session additions — flat hairline list */}
       {recentWords.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider px-1">
-            Added this session ({recentWords.length})
-          </h3>
-          <div className="flex flex-col gap-1.5">
+        <section aria-label="Added this session" className="flex flex-col gap-2.5">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-xs font-medium text-secondary">
+              Added this session
+            </h2>
+            <span className="text-xs text-muted tabular-nums">{recentWords.length}</span>
+          </div>
+
+          <ul className="bg-surface border border-line rounded-2xl divide-y divide-line overflow-hidden">
             {recentWords.map(item => (
-              <div
+              <li
                 key={item.id}
-                className="flex items-center justify-between px-3.5 py-2.5 bg-slate-800/50 border border-slate-700/50 rounded-xl"
+                className="flex items-center justify-between gap-3 px-4 py-3"
               >
-                <div>
-                  <span className="text-sm font-semibold text-white">{item.word}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-ink truncate">{item.word}</p>
                   {item.notes && (
-                    <span className="text-xs text-slate-400 ml-2">"{item.notes}"</span>
+                    <p className="text-xs text-secondary truncate mt-0.5">{item.notes}</p>
                   )}
                 </div>
-                <span className="text-[10px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                  Active in Deck
-                </span>
-              </div>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveRecent(item.id)}
+                  title="Remove word"
+                  aria-label={`Remove ${item.word}`}
+                  className="p-1.5 rounded-lg text-muted hover:text-danger hover:bg-danger/10 transition-colors shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </li>
             ))}
-          </div>
-        </div>
+          </ul>
+        </section>
       )}
     </div>
   );

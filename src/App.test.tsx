@@ -9,7 +9,7 @@ describe('App', () => {
       expect(screen.getByText('Deckly')).toBeDefined();
     });
     expect(screen.getByRole('button', { name: /study/i })).toBeDefined();
-    expect(screen.getByRole('button', { name: /add words/i })).toBeDefined();
-    expect(screen.getByRole('button', { name: /mastered/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /^add$/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /^deck$/i })).toBeDefined();
   });
 });

@@ -11,14 +11,12 @@ describe('Deckly Integration', () => {
   it('allows adding a word and seeing it in the study deck', async () => {
     render(<App />);
 
-    // Navigate to Add Words tab
-    fireEvent.click(screen.getByRole('button', { name: /add words/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^add$/i }));
 
-    const input = screen.getByPlaceholderText(/type english word/i);
+    const input = screen.getByPlaceholderText(/english word or phrase/i);
     fireEvent.change(input, { target: { value: 'wanderlust' } });
     fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
 
-    // Navigate to Study tab
     fireEvent.click(screen.getByRole('button', { name: /study/i }));
 
     await waitFor(() => {

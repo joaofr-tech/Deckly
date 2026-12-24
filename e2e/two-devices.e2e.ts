@@ -18,7 +18,10 @@ class Device {
     return device;
   }
 
-  tab(name: 'Study' | 'Add Words' | 'Mastered') { return this.page.getByRole('navigation').getByRole('button', { name }).click(); }
+  tab(name: 'Study' | 'Add' | 'Deck') {
+    const pattern = name === 'Study' ? /^Study/ : new RegExp(`^${name}$`);
+    return this.page.getByRole('navigation').getByRole('button', { name: pattern }).click();
+  }
   status(text: string | RegExp) { return expect(this.page.getByRole('banner').getByText(text)).toBeVisible(); }
   /** Waits until a change made here is in the account. For two seconds, while it waits to go up, it shows as "Syncing...". */
   async uploaded() { await this.status('Syncing...'); await this.status('Synced'); }
@@ -38,35 +41,36 @@ class Device {
     await expect(this.page.getByTitle('Sign out')).toBeVisible();
   }
   async add(word: string, note = '') {
-    await this.tab('Add Words');
-    await this.page.getByPlaceholder('Type English word...').fill(word);
-    await this.page.getByPlaceholder('Context / definition (optional)...').fill(note);
-    await this.page.getByRole('button', { name: 'Add to Deck' }).click();
+    await this.tab('Add');
+    await this.page.getByPlaceholder('English word or phrase...').fill(word);
+    await this.page.getByPlaceholder('Meaning, translation, or context (optional)').fill(note);
+    await this.page.getByRole('button', { name: 'Add word' }).click();
     await expect(this.page.getByText(word, { exact: true })).toBeVisible();
   }
   /** Marks as learned the only card in the deck. */
   async learn(word: string) {
     await this.tab('Study');
     await expect(this.page.getByRole('heading', { name: word, exact: true })).toBeVisible();
-    await this.page.getByRole('button', { name: 'Learn', exact: true }).click();
+    await this.page.getByRole('button', { name: 'Got it', exact: true }).click();
   }
-  async open(list: 'Mastered' | 'Active Deck') {
-    await this.tab('Mastered');
-    await this.page.getByRole('main').getByRole('button', { name: list }).click();
+  async open(list: 'Mastered' | 'Active') {
+    await this.tab('Deck');
+    await this.page.getByRole('tab', { name: new RegExp(`^${list}`) }).click();
   }
-  async has(word: string, list: 'Mastered' | 'Active Deck') {
+  async has(word: string, list: 'Mastered' | 'Active') {
     await this.open(list);
     await expect(this.page.getByText(word, { exact: true })).toBeVisible();
   }
-  async hasNot(word: string, list: 'Mastered' | 'Active Deck') {
+  async hasNot(word: string, list: 'Mastered' | 'Active') {
     await this.open(list);
     await expect(this.page.getByText(word, { exact: true })).toHaveCount(0);
   }
-  async delete(word: string, list: 'Mastered' | 'Active Deck') {
+  async delete(word: string, list: 'Mastered' | 'Active') {
     await this.open(list);
-    this.page.once('dialog', dialog => dialog.accept());
-    await this.page.getByText(word, { exact: true }).locator('xpath=../..').getByTitle('Delete Word').click();
-    await expect(this.page.getByText(word, { exact: true })).toHaveCount(0);
+    const row = this.page.getByRole('listitem').filter({ hasText: word });
+    await row.getByTitle('Delete word').click();
+    await row.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(row).toHaveCount(0); // the name itself stays for five seconds, next to "Undo"
   }
 }
 
@@ -97,7 +101,7 @@ const test = base.extend<{ account: Account; computer: Device; phone: Device }>(
     await page.getByRole('button', { name: 'Sign In', exact: true }).click();
     await page.getByRole('button', { name: /sign up/i }).click();
     await new Device(page).submit(account.email, account.password);
-    await expect(page.getByText('Confirm Your Email')).toBeVisible();
+    await expect(page.getByText('Confirm your email')).toBeVisible();
     await page.request.get(await linkFor(account.email, /confirm/i), { maxRedirects: 0 });
     await page.context().close();
     await use(account);
@@ -117,23 +121,23 @@ test('a word typed on the computer appears on the phone, and the other way aroun
   await computer.status('Synced');
 
   await phone.signIn(account);
-  await phone.has(before, 'Active Deck');
-  await expect(phone.page.getByText('"typed before signing in"')).toBeVisible();
+  await phone.has(before, 'Active');
+  await expect(phone.page.getByText('typed before signing in')).toBeVisible();
 
   await computer.add(after);
   await computer.uploaded();
   await phone.comeBack();
-  await phone.has(after, 'Active Deck');
+  await phone.has(after, 'Active');
 
   await phone.add(reply);
   await phone.uploaded();
   await computer.comeBack();
-  await computer.has(reply, 'Active Deck');
+  await computer.has(reply, 'Active');
 
-  for (const w of [before, after, reply]) await computer.delete(w, 'Active Deck');
+  for (const w of [before, after, reply]) await computer.delete(w, 'Active');
   await computer.uploaded();
   await phone.comeBack();
-  await phone.hasNot(reply, 'Active Deck');
+  await phone.hasNot(reply, 'Active');
 });
 
 test('changes made without internet arrive later, and the newest one wins on both', async ({ account, computer, phone }) => {
@@ -142,7 +146,7 @@ test('changes made without internet arrive later, and the newest one wins on bot
   await computer.add(w);
   await computer.uploaded();
   await phone.signIn(account);
-  await phone.has(w, 'Active Deck');
+  await phone.has(w, 'Active');
 
   // The computer changes the word offline, and the phone looks for news before that change goes up.
   await computer.setOffline(true);
@@ -157,16 +161,16 @@ test('changes made without internet arrive later, and the newest one wins on bot
 
   // The phone changes it offline, then the computer deletes it. The deletion is newer, although it goes up first.
   await phone.setOffline(true);
-  await phone.page.getByTitle('Restore to Deck').click();
-  await phone.has(w, 'Active Deck');
+  await phone.page.getByTitle('Restore to deck').click();
+  await phone.has(w, 'Active');
   await computer.delete(w, 'Mastered');
   await computer.uploaded();
   await phone.setOffline(false);
   await phone.status('Synced');
-  await phone.hasNot(w, 'Active Deck');
+  await phone.hasNot(w, 'Active');
   await computer.comeBack();
   await computer.status('Synced');
-  await computer.hasNot(w, 'Active Deck');
+  await computer.hasNot(w, 'Active');
 });
 
 test('signing out warns about words that did not go up, and does not touch the other device', async ({ account, computer, phone }) => {
@@ -183,17 +187,17 @@ test('signing out warns about words that did not go up, and does not touch the o
   await computer.page.getByTitle('Sign out').click();
   await computer.status('On this device');
   expect(warning).toContain('1 word has changes that did not go up yet');
-  await computer.hasNot(w, 'Active Deck');
+  await computer.hasNot(w, 'Active');
 
   await computer.setOffline(false);
   await computer.signIn(account);
   await computer.status('Synced');
   await phone.comeBack();
-  await phone.has(w, 'Active Deck');
+  await phone.has(w, 'Active');
 
   await computer.page.getByTitle('Sign out').click();
   await computer.status('On this device');
-  await phone.delete(w, 'Active Deck');
+  await phone.delete(w, 'Active');
   await phone.uploaded();
 });
 
@@ -207,7 +211,7 @@ test('opens without internet', async ({ account, phone }) => {
   await phone.setOffline(true);
   await phone.page.reload();
   await phone.status('Offline');
-  await phone.delete(w, 'Active Deck');
+  await phone.delete(w, 'Active');
   await phone.setOffline(false);
   await phone.status('Synced');
 });
@@ -243,13 +247,13 @@ test.describe('e-mail', () => {
     await page.getByRole('button', { name: 'Forgot your password?' }).click();
     await page.getByLabel('Email').fill(account.email);
     await page.getByRole('button', { name: 'Send Link' }).click();
-    await expect(page.getByText('Check Your Email')).toBeVisible();
+    await expect(page.getByText('Check your email')).toBeVisible();
 
     const link = await linkFor(account.email, /reset/i);
     await phone.page.goto(link);
-    await phone.page.getByLabel('Password').fill('second-password');
+    await phone.page.locator('form').getByLabel('Password').fill('second-password');
     await phone.page.getByRole('button', { name: 'Save Password' }).click();
-    await expect(phone.page.getByText('Choose a New Password')).toHaveCount(0);
+    await expect(phone.page.getByText('Choose a new password')).toHaveCount(0);
     await phone.status('Synced');
 
     await page.getByRole('button', { name: 'Back to Sign In' }).click();

@@ -38,8 +38,8 @@ describe('the account on the screen', () => {
     await screen.findByTitle(/sign out/i);
   };
   const addWord = async (word: string) => {
-    press(/add words/i);
-    const input = screen.getByPlaceholderText(/type english word/i);
+    press(/^add$/i);
+    const input = screen.getByPlaceholderText(/english word or phrase/i);
     fireEvent.change(input, { target: { value: word } });
     fireEvent.keyDown(input, { key: 'Enter' });
     await screen.findByText(word);
@@ -151,7 +151,7 @@ describe('the account on the screen', () => {
 
       fireEvent.click(screen.getByTitle(/sign out/i));
       expect(await screen.findByRole('button', { name: /^sign in$/i })).toBeVisible();
-      press(/^study$/i);
+      press(/^study/i);
       expect(await screen.findByText(/all caught up/i)).toBeVisible(); // hidden from whoever comes next
 
       phone.state.online = true;
@@ -198,8 +198,7 @@ describe('the account on the screen', () => {
     expect(await screen.findByText('newcomer')).toBeVisible();
 
     // The phone sleeps in the middle of a request, and the answer never comes.
-    press(/^mastered/i);
-    press(/active deck/i);
+    press(/^deck$/i);
     let asleep = false;
     cloud.onRequest = () => {
       if (asleep) return;
@@ -226,8 +225,8 @@ describe('the account on the screen', () => {
     await phone.run(() => { window.dispatchEvent(new Event('focus')); });
     expect(await screen.findByText(/sign in to sync/i)).toBeVisible();
     await addWord('second');
-    press(/^study$/i);
-    expect(await screen.findByText(/active cards: 2/i)).toBeVisible();
+    press(/^study/i);
+    expect(await screen.findByText(/2 cards to review/i)).toBeVisible();
 
     press(/sign in to sync/i);
     fill(ACCOUNT.email, ACCOUNT.password);
