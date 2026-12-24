@@ -20,6 +20,8 @@ class Device {
 
   tab(name: 'Study' | 'Add Words' | 'Mastered') { return this.page.getByRole('navigation').getByRole('button', { name }).click(); }
   status(text: string | RegExp) { return expect(this.page.getByRole('banner').getByText(text)).toBeVisible(); }
+  /** Waits until a change made here is in the account. For two seconds, while it waits to go up, it shows as "Syncing...". */
+  async uploaded() { await this.status('Syncing...'); await this.status('Synced'); }
   setOffline(offline: boolean) { return this.page.context().setOffline(offline); }
   /** What a phone does when the app returns to the screen. */
   comeBack() { return this.page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); }); }
@@ -119,17 +121,17 @@ test('a word typed on the computer appears on the phone, and the other way aroun
   await expect(phone.page.getByText('"typed before signing in"')).toBeVisible();
 
   await computer.add(after);
-  await computer.status('Synced');
+  await computer.uploaded();
   await phone.comeBack();
   await phone.has(after, 'Active Deck');
 
   await phone.add(reply);
-  await phone.status('Synced');
+  await phone.uploaded();
   await computer.comeBack();
   await computer.has(reply, 'Active Deck');
 
   for (const w of [before, after, reply]) await computer.delete(w, 'Active Deck');
-  await computer.status('Synced');
+  await computer.uploaded();
   await phone.comeBack();
   await phone.hasNot(reply, 'Active Deck');
 });
@@ -138,7 +140,7 @@ test('changes made without internet arrive later, and the newest one wins on bot
   const w = word('stubborn');
   await computer.signIn(account);
   await computer.add(w);
-  await computer.status('Synced');
+  await computer.uploaded();
   await phone.signIn(account);
   await phone.has(w, 'Active Deck');
 
@@ -158,7 +160,7 @@ test('changes made without internet arrive later, and the newest one wins on bot
   await phone.page.getByTitle('Restore to Deck').click();
   await phone.has(w, 'Active Deck');
   await computer.delete(w, 'Mastered');
-  await computer.status('Synced');
+  await computer.uploaded();
   await phone.setOffline(false);
   await phone.status('Synced');
   await phone.hasNot(w, 'Active Deck');
@@ -192,14 +194,14 @@ test('signing out warns about words that did not go up, and does not touch the o
   await computer.page.getByTitle('Sign out').click();
   await computer.status('On this device');
   await phone.delete(w, 'Active Deck');
-  await phone.status('Synced');
+  await phone.uploaded();
 });
 
 test('opens without internet', async ({ account, phone }) => {
   const w = word('portable');
   await phone.signIn(account);
   await phone.add(w);
-  await phone.status('Synced');
+  await phone.uploaded();
   await phone.page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
   await phone.page.reload();
   await phone.setOffline(true);
