@@ -70,7 +70,7 @@ class Device {
     const row = this.page.getByRole('listitem').filter({ hasText: word });
     await row.getByTitle('Delete word').click();
     await row.getByRole('button', { name: 'Delete', exact: true }).click();
-    await expect(this.page.getByText(word, { exact: true })).toHaveCount(0);
+    await expect(row).toHaveCount(0); // the name itself stays for five seconds, next to "Undo"
   }
 }
 
@@ -251,7 +251,7 @@ test.describe('e-mail', () => {
 
     const link = await linkFor(account.email, /reset/i);
     await phone.page.goto(link);
-    await phone.page.getByLabel('Password').fill('second-password');
+    await phone.page.locator('form').getByLabel('Password').fill('second-password');
     await phone.page.getByRole('button', { name: 'Save Password' }).click();
     await expect(phone.page.getByText('Choose a new password')).toHaveCount(0);
     await phone.status('Synced');

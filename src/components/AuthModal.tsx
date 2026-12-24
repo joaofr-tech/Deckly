@@ -23,7 +23,7 @@ const SUBMIT: Record<Step, string> = {
 };
 
 const INPUT_CLASS =
-  'w-full h-11 px-3.5 bg-canvas border border-line rounded-xl text-sm text-ink placeholder:text-muted focus:outline-none focus:border-accent focus:bg-surface transition-colors';
+  'w-full h-11 px-3.5 bg-canvas border border-line rounded-xl text-base sm:text-sm text-ink placeholder:text-muted focus:outline-none focus:border-accent focus:bg-surface transition-colors';
 const LINK_CLASS = 'text-xs font-medium text-accent hover:underline disabled:opacity-50';
 
 export default function AuthModal({ onClose }: { onClose: () => void }) {

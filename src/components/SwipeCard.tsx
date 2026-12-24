@@ -209,7 +209,7 @@ export default function SwipeCard({
                 onKeyDown={handleNoteKeyDown}
                 placeholder="Meaning, translation, or context..."
                 aria-label="Card note"
-                className="w-full px-3 py-2 rounded-xl bg-canvas border border-line text-sm text-ink placeholder:text-muted focus:outline-none focus:border-accent resize-none"
+                className="w-full px-3 py-2 rounded-xl bg-canvas border border-line text-base sm:text-sm text-ink placeholder:text-muted focus:outline-none focus:border-accent resize-none"
               />
               <div className="flex items-center justify-end gap-2">
                 <button

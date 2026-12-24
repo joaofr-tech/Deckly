@@ -191,7 +191,7 @@ export default function DeckManager({
           onChange={e => setSearch(e.target.value)}
           placeholder={`Search ${filter} words...`}
           aria-label={`Search ${filter} words`}
-          className="w-full h-10 pl-10 pr-9 bg-surface border border-line rounded-xl text-sm text-ink placeholder:text-muted focus:outline-none focus:border-accent transition-colors"
+          className="w-full h-10 pl-10 pr-9 bg-surface border border-line rounded-xl text-base sm:text-sm text-ink placeholder:text-muted focus:outline-none focus:border-accent transition-colors"
         />
         {search && (
           <button
@@ -224,7 +224,7 @@ export default function DeckManager({
                       onKeyDown={e => e.key === 'Escape' && cancelEdit()}
                       aria-label="Edit word"
                       placeholder="Word"
-                      className="w-full px-3 py-2 rounded-lg bg-surface border border-line text-sm font-medium text-ink focus:outline-none focus:border-accent"
+                      className="w-full px-3 py-2 rounded-lg bg-surface border border-line text-base sm:text-sm font-medium text-ink focus:outline-none focus:border-accent"
                     />
                     <input
                       type="text"
@@ -233,7 +233,7 @@ export default function DeckManager({
                       onKeyDown={e => e.key === 'Escape' && cancelEdit()}
                       aria-label="Edit note"
                       placeholder="Note or context (optional)"
-                      className="w-full px-3 py-2 rounded-lg bg-surface border border-line text-xs text-secondary focus:outline-none focus:border-accent"
+                      className="w-full px-3 py-2 rounded-lg bg-surface border border-line text-base sm:text-xs text-secondary focus:outline-none focus:border-accent"
                     />
                     <div className="flex items-center justify-end gap-2 pt-1">
                       <button

@@ -38,6 +38,9 @@ const SYNC_TITLE: Record<SyncState, string> = {
   'signed-out': 'Your words are only on this device. Sign in to see them on the others.',
 };
 
+/** From 640 to 767px the tabs are in the top bar and a long status would cover them. Only its icon and number show there. */
+const LONG_STATUS = 'sm:max-md:sr-only';
+
 const NAV_ITEMS: { id: TabType; label: string; icon: typeof Layers }[] = [
   { id: 'study', label: 'Study', icon: Layers },
   { id: 'add', label: 'Add', icon: Plus },
@@ -100,13 +103,13 @@ export default function Header({
               {syncState === 'error' && (
                 <>
                   <CloudAlert className="w-3.5 h-3.5 text-later shrink-0" />
-                  <span className="text-later">Not synced{waiting}</span>
+                  <span className="text-later"><span className={LONG_STATUS}>Not synced</span>{waiting}</span>
                 </>
               )}
               {syncState === 'signed-out' && (
                 <>
                   <CloudOff className="w-3.5 h-3.5 text-muted shrink-0" />
-                  <span>{userEmail ? 'Sign in to sync' : 'On this device'}{waiting}</span>
+                  <span><span className={LONG_STATUS}>{userEmail ? 'Sign in to sync' : 'On this device'}</span>{waiting}</span>
                 </>
               )}
             </button>
