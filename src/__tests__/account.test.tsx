@@ -151,7 +151,7 @@ describe('the account on the screen', () => {
       fireEvent.click(screen.getByTitle(/sign out/i));
       expect(await screen.findByRole('button', { name: /^sign in$/i })).toBeVisible();
       press(/^study/i);
-      expect(await screen.findByText(/all caught up/i)).toBeVisible(); // hidden from whoever comes next
+      expect(await screen.findByText('Just Do It.')).toBeVisible(); // hidden from whoever comes next
 
       phone.state.online = true;
       await signIn();
@@ -189,7 +189,7 @@ describe('the account on the screen', () => {
     await computer.signIn();
     await open();
     await signIn();
-    expect(await screen.findByText(/all caught up/i)).toBeVisible();
+    expect(await screen.findByText('Just Do It.')).toBeVisible();
 
     await computer.add('newcomer');
     await computer.sync();
@@ -269,7 +269,7 @@ describe('the account on the screen', () => {
     await open();
     await signIn({ email: 'bruno@example.com', password: 'bruno-pass' });
     expect(await screen.findByText('Synced')).toBeVisible();
-    expect(screen.getByText(/all caught up/i)).toBeVisible();
+    expect(screen.getByText('Just Do It.')).toBeVisible();
     expect(await cloud.query(`select word from public.deckly_words`)).toEqual([]);
   });
 });

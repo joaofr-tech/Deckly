@@ -194,10 +194,7 @@ export default function StudyDeck({
         <div className="w-12 h-12 rounded-full bg-accent/10 flex items-center justify-center text-accent mb-5">
           <Check className="w-5 h-5" strokeWidth={2.25} />
         </div>
-        <h1 className="text-xl font-semibold tracking-[-0.02em] text-ink">All caught up</h1>
-        <p className="text-sm text-secondary mt-2 max-w-[30ch] leading-relaxed">
-          Your active deck is empty. Add new English words from your computer or phone to review them here.
-        </p>
+        <h1 className="text-xl font-semibold tracking-[-0.02em] text-ink">Just Do It.</h1>
 
         <div className="mt-7 flex flex-wrap items-center justify-center gap-2.5">
           <button
