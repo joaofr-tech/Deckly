@@ -127,7 +127,6 @@ describe('the account on the screen', () => {
       await cloud.addUser(ACCOUNT.email, ACCOUNT.password);
       await open();
       await addWord('wanderlust');
-      expect(screen.getByTitle(/on this device/i)).toBeVisible();
       await signIn();
       await waitFor(async () => expect(await cloud.query(`select word from public.deckly_words`)).toEqual([{ word: 'wanderlust' }]));
       expect(await screen.findByText('Synced')).toBeVisible();

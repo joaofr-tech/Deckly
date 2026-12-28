@@ -33,11 +33,24 @@ test.describe('phone', () => {
   });
 });
 
-test('the status does not cover the tabs in a narrow window', async ({ page }) => {
-  await page.setViewportSize({ width: 640, height: 800 });
+test('is light on a phone in dark mode, even if the old version saved that choice', async ({ browser }) => {
+  const page = await browser.newPage({ colorScheme: 'dark' });
+  await page.addInitScript(() => localStorage.setItem('deckly_theme', 'dark'));
   await page.goto('/');
-  await addWord(page, 'candid');
-  const deck = (await page.getByRole('navigation').getByRole('button', { name: 'Deck' }).boundingBox())!;
-  const status = (await page.getByRole('banner').getByTitle(/only on this device/).boundingBox())!;
-  expect(status.x).toBeGreaterThanOrEqual(deck.x + deck.width);
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(245, 247, 245)');
 });
+
+// 640px: the tabs move to the top bar. 1024px: the address of the account appears next to the status.
+for (const width of [640, 1024]) {
+  test(`the longest status does not cover the tabs at ${width}px`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('deckly_account', JSON.stringify({
+      id: '00000000-0000-4000-8000-000000000001', email: 'a.very.long.address@example.com'
+    })));
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/');
+    await addWord(page, 'candid');
+    const deck = (await page.getByRole('navigation').getByRole('button', { name: 'Deck' }).boundingBox())!;
+    const status = (await page.getByRole('banner').getByRole('button', { name: /^Sign in to sync/ }).boundingBox())!;
+    expect(status.x).toBeGreaterThanOrEqual(deck.x + deck.width);
+  });
+}

@@ -4,14 +4,11 @@ import {
   CloudOff,
   Layers,
   LogOut,
-  Moon,
   Plus,
   RefreshCw,
-  Sun,
   WifiOff,
 } from 'lucide-react';
 import type { SyncState } from '../services/syncEngine';
-import type { Theme } from '../lib/theme';
 import BrandMark from './BrandMark';
 
 export type TabType = 'study' | 'add' | 'deck';
@@ -23,8 +20,6 @@ interface HeaderProps {
   syncState: SyncState;
   pendingCount: number;
   userEmail?: string | null;
-  theme: Theme;
-  onToggleTheme: () => void;
   onLogout: () => void;
   onOpenAuth: () => void;
   onManualSync?: () => void;
@@ -35,7 +30,7 @@ const SYNC_TITLE: Record<SyncState, string> = {
   syncing: 'Saving your words and looking for new ones.',
   offline: 'No internet. Your words are safe on this device and go up later.',
   error: "Couldn't sync. Your words are safe on this device. Tap to try again.",
-  'signed-out': 'Your words are only on this device. Sign in to see them on the others.',
+  'signed-out': 'Your session ended. Sign in to sync your words.',
 };
 
 /** From 640 to 767px the tabs are in the top bar and a long status would cover them. Only its icon and number show there. */
@@ -54,18 +49,17 @@ export default function Header({
   syncState,
   pendingCount,
   userEmail,
-  theme,
-  onToggleTheme,
   onLogout,
   onOpenAuth,
   onManualSync,
 }: HeaderProps) {
   const waiting = pendingCount > 0 ? ` (${pendingCount})` : '';
+  const isGuest = syncState === 'signed-out' && !userEmail;
 
   return (
     <>
       <header className="sticky top-0 z-30 w-full chrome-surface border-b border-line">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 h-12 sm:h-14 flex items-center justify-between gap-3">
+        <div className="max-w-3xl lg:max-w-5xl mx-auto px-4 sm:px-6 h-12 sm:h-14 flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => onTabChange('study')}
@@ -76,53 +70,45 @@ export default function Header({
           </button>
 
           <div className="flex items-center gap-1 sm:gap-1.5">
-            <button
-              type="button"
-              onClick={onManualSync}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap text-secondary hover:text-ink hover:bg-subtle transition-colors"
-              title={SYNC_TITLE[syncState]}
-            >
-              {syncState === 'synced' && (
-                <>
-                  <span className="w-1.5 h-1.5 rounded-full bg-learned shrink-0" aria-hidden="true" />
-                  <span>Synced</span>
-                </>
-              )}
-              {syncState === 'syncing' && (
-                <>
-                  <RefreshCw className="w-3.5 h-3.5 text-accent animate-spin shrink-0" />
-                  <span>Syncing...</span>
-                </>
-              )}
-              {syncState === 'offline' && (
-                <>
-                  <WifiOff className="w-3.5 h-3.5 text-later shrink-0" />
-                  <span className="text-later">Offline{waiting}</span>
-                </>
-              )}
-              {syncState === 'error' && (
-                <>
-                  <CloudAlert className="w-3.5 h-3.5 text-later shrink-0" />
-                  <span className="text-later"><span className={LONG_STATUS}>Not synced</span>{waiting}</span>
-                </>
-              )}
-              {syncState === 'signed-out' && (
-                <>
-                  <CloudOff className="w-3.5 h-3.5 text-muted shrink-0" />
-                  <span><span className={LONG_STATUS}>{userEmail ? 'Sign in to sync' : 'On this device'}</span>{waiting}</span>
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-secondary hover:text-ink hover:bg-subtle transition-colors"
-            >
-              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
+            {!isGuest && (
+              <button
+                type="button"
+                onClick={onManualSync}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap text-secondary hover:text-ink hover:bg-subtle transition-colors"
+                title={SYNC_TITLE[syncState]}
+              >
+                {syncState === 'synced' && (
+                  <>
+                    <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0" aria-hidden="true" />
+                    <span>Synced</span>
+                  </>
+                )}
+                {syncState === 'syncing' && (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 text-accent animate-spin shrink-0" />
+                    <span>Syncing...</span>
+                  </>
+                )}
+                {syncState === 'offline' && (
+                  <>
+                    <WifiOff className="w-3.5 h-3.5 text-later shrink-0" />
+                    <span className="text-later">Offline{waiting}</span>
+                  </>
+                )}
+                {syncState === 'error' && (
+                  <>
+                    <CloudAlert className="w-3.5 h-3.5 text-later shrink-0" />
+                    <span className="text-later"><span className={LONG_STATUS}>Not synced</span>{waiting}</span>
+                  </>
+                )}
+                {syncState === 'signed-out' && (
+                  <>
+                    <CloudOff className="w-3.5 h-3.5 text-muted shrink-0" />
+                    <span><span className={LONG_STATUS}>Sign in to sync</span>{waiting}</span>
+                  </>
+                )}
+              </button>
+            )}
 
             {userEmail ? (
               <div className="flex items-center gap-1 pl-0.5">
@@ -143,7 +129,7 @@ export default function Header({
               <button
                 type="button"
                 onClick={onOpenAuth}
-                className="ml-0.5 text-xs font-medium bg-ink text-surface hover:opacity-90 active:scale-[0.98] px-3 py-1.5 rounded-lg whitespace-nowrap transition"
+                className="ml-0.5 text-xs font-medium bg-accent hover:bg-accent-hover text-white active:scale-[0.98] px-3 py-1.5 rounded-lg whitespace-nowrap transition"
               >
                 Sign In
               </button>
@@ -167,7 +153,7 @@ export default function Header({
                 aria-current={active ? 'page' : undefined}
                 className={`flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 rounded-lg transition-colors active:scale-[0.97] sm:px-3 sm:py-1.5 ${
                   active
-                    ? 'text-accent sm:text-ink sm:bg-subtle font-medium'
+                    ? 'text-accent sm:bg-accent/[0.07] font-medium'
                     : 'text-muted sm:text-secondary hover:text-ink sm:hover:bg-subtle/60 font-normal'
                 }`}
               >
@@ -176,7 +162,7 @@ export default function Header({
                 {id === 'study' && activeCount > 0 && (
                   <span
                     className={`hidden sm:inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[11px] tabular-nums ${
-                      active ? 'bg-surface text-ink' : 'bg-subtle text-secondary'
+                      active ? 'bg-surface text-accent' : 'bg-subtle text-secondary'
                     }`}
                   >
                     {activeCount}

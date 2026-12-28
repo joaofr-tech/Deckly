@@ -1,25 +1,26 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import type { ComponentProps } from 'react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import Header from '../Header';
+
+const show = (props: Partial<ComponentProps<typeof Header>> = {}) =>
+  render(
+    <Header
+      activeTab="study"
+      onTabChange={vi.fn()}
+      syncState="synced"
+      pendingCount={0}
+      onLogout={vi.fn()}
+      onOpenAuth={vi.fn()}
+      {...props}
+    />
+  );
+const topBar = () => within(screen.getByRole('banner')).getAllByRole('button').map(button => button.title || button.textContent);
 
 describe('Header', () => {
   it('renders tab buttons, active count, and triggers onTabChange', () => {
     const onTabChange = vi.fn();
-    const onToggleTheme = vi.fn();
-    render(
-      <Header
-        activeTab="study"
-        onTabChange={onTabChange}
-        activeCount={4}
-        syncState="synced"
-        pendingCount={0}
-        userEmail="test@example.com"
-        theme="light"
-        onToggleTheme={onToggleTheme}
-        onLogout={vi.fn()}
-        onOpenAuth={vi.fn()}
-      />
-    );
+    show({ onTabChange, activeCount: 4, userEmail: 'test@example.com' });
 
     expect(screen.getByText('Deckly')).toBeDefined();
     expect(screen.getByText('Study')).toBeDefined();
@@ -30,26 +31,22 @@ describe('Header', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /^add$/i }));
     expect(onTabChange).toHaveBeenCalledWith('add');
-
-    fireEvent.click(screen.getByRole('button', { name: /switch to dark mode/i }));
-    expect(onToggleTheme).toHaveBeenCalledTimes(1);
   });
 
   it('displays offline pending count when offline', () => {
-    render(
-      <Header
-        activeTab="study"
-        onTabChange={vi.fn()}
-        syncState="offline"
-        pendingCount={3}
-        userEmail={null}
-        theme="light"
-        onToggleTheme={vi.fn()}
-        onLogout={vi.fn()}
-        onOpenAuth={vi.fn()}
-      />
-    );
-
+    show({ syncState: 'offline', pendingCount: 3 });
     expect(screen.getByText(/Offline \(3\)/i)).toBeDefined();
+  });
+
+  it('shows a guest only the way to sign in, even with words waiting', () => {
+    show({ syncState: 'signed-out', pendingCount: 3 });
+    expect(topBar()).toEqual(['Deckly', 'Sign In']);
+  });
+
+  it('asks a person whose session ended to sign in again', () => {
+    const onManualSync = vi.fn();
+    show({ syncState: 'signed-out', pendingCount: 2, userEmail: 'test@example.com', onManualSync });
+    fireEvent.click(screen.getByRole('button', { name: /sign in to sync \(2\)/i }));
+    expect(onManualSync).toHaveBeenCalledTimes(1);
   });
 });

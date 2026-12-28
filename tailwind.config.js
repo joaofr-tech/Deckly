@@ -1,6 +1,7 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  darkMode: 'class',
+  // On a touch screen the hover color would stay on the button after the tap.
+  future: { hoverOnlyWhenSupported: true },
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
@@ -18,7 +19,6 @@ export default {
         muted: 'rgb(var(--text-muted) / <alpha-value>)',
         accent: 'rgb(var(--accent) / <alpha-value>)',
         'accent-hover': 'rgb(var(--accent-hover) / <alpha-value>)',
-        learned: 'rgb(var(--learned) / <alpha-value>)',
         later: 'rgb(var(--later) / <alpha-value>)',
         danger: 'rgb(var(--danger) / <alpha-value>)',
       },

@@ -23,6 +23,7 @@ class Device {
     return this.page.getByRole('navigation').getByRole('button', { name: pattern }).click();
   }
   status(text: string | RegExp) { return expect(this.page.getByRole('banner').getByText(text)).toBeVisible(); }
+  signedOut() { return expect(this.page.getByRole('button', { name: 'Sign In', exact: true })).toBeVisible(); }
   /** Waits until a change made here is in the account. For two seconds, while it waits to go up, it shows as "Syncing...". */
   async uploaded() { await this.status('Syncing...'); await this.status('Synced'); }
   setOffline(offline: boolean) { return this.page.context().setOffline(offline); }
@@ -115,7 +116,7 @@ const word = (name: string) => `${name} ${Date.now().toString(36)}`;
 test('a word typed on the computer appears on the phone, and the other way around', async ({ account, computer, phone }) => {
   const [before, after, reply] = [word('before'), word('after'), word('reply')];
 
-  await computer.status('On this device');
+  await computer.signedOut();
   await computer.add(before, 'typed before signing in');
   await computer.signIn(account);
   await computer.status('Synced');
@@ -185,7 +186,7 @@ test('signing out warns about words that did not go up, and does not touch the o
   let warning = '';
   computer.page.once('dialog', dialog => { warning = dialog.message(); dialog.accept(); });
   await computer.page.getByTitle('Sign out').click();
-  await computer.status('On this device');
+  await computer.signedOut();
   expect(warning).toContain('1 word has changes that did not go up yet');
   await computer.hasNot(w, 'Active');
 
@@ -196,7 +197,7 @@ test('signing out warns about words that did not go up, and does not touch the o
   await phone.has(w, 'Active');
 
   await computer.page.getByTitle('Sign out').click();
-  await computer.status('On this device');
+  await computer.signedOut();
   await phone.delete(w, 'Active');
   await phone.uploaded();
 });

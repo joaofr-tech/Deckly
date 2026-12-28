@@ -153,7 +153,7 @@ export default function SwipeCard({
           aria-hidden="true"
           className="absolute top-4 inset-x-0 flex justify-center pointer-events-none"
         >
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-learned/10 text-learned border border-learned/25">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-accent/10 text-accent border border-accent/25">
             <Check className="w-3.5 h-3.5" />
             Got it
           </span>

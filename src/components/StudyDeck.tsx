@@ -191,7 +191,7 @@ export default function StudyDeck({
   if (activeWords.length === 0) {
     return (
       <div className="w-full max-w-md mx-auto px-6 py-16 sm:py-24 pb-28 flex-1 flex flex-col items-center justify-center text-center">
-        <div className="w-12 h-12 rounded-full bg-subtle flex items-center justify-center text-learned mb-5">
+        <div className="w-12 h-12 rounded-full bg-accent/10 flex items-center justify-center text-accent mb-5">
           <Check className="w-5 h-5" strokeWidth={2.25} />
         </div>
         <h1 className="text-xl font-semibold tracking-[-0.02em] text-ink">All caught up</h1>
@@ -287,7 +287,7 @@ export default function StudyDeck({
           type="button"
           onClick={handleLearn}
           title="Mark as mastered (ArrowUp)"
-          className="h-12 px-4 rounded-xl bg-learned hover:opacity-95 text-white text-sm font-medium inline-flex items-center justify-center gap-2 shadow-sm active:scale-[0.98] transition"
+          className="h-12 px-4 rounded-xl bg-accent hover:bg-accent-hover text-white text-sm font-medium inline-flex items-center justify-center gap-2 shadow-sm active:scale-[0.98] transition"
         >
           <ArrowUp className="w-4 h-4 shrink-0" />
           <span>Got it</span>
