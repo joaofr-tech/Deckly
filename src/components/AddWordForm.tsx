@@ -107,7 +107,7 @@ export default function AddWordForm({ userId, onWordAdded }: AddWordFormProps) {
             value={notes}
             onChange={e => setNotes(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Meaning, translation, or context (optional)"
+            placeholder="Meaning or context (optional)"
             className="w-full bg-transparent text-base sm:text-sm text-secondary placeholder:text-muted focus:outline-none"
           />
         </div>

@@ -54,3 +54,31 @@ for (const width of [640, 1024]) {
     expect(status.x).toBeGreaterThanOrEqual(deck.x + deck.width);
   });
 }
+
+/** The fonts that really draw the screen, not the ones that the page asks for. */
+async function fontsOnScreen(page: Page) {
+  const browser = await page.context().newCDPSession(page);
+  await browser.send('DOM.enable');
+  await browser.send('CSS.enable');
+  const { root } = await browser.send('DOM.getDocument');
+  const { nodeIds } = await browser.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector: 'body *' });
+  const used = await Promise.all(nodeIds.map(nodeId => browser.send('CSS.getPlatformFontsForNode', { nodeId })));
+  return [...new Set(used.flatMap(({ fonts }) => fonts.map(font => font.familyName)))];
+}
+
+test('every letter is in Inter, also without internet', async ({ page, context }) => {
+  const note = 'sincero, não é "cândido" /ˈkændɪd/';
+  await page.goto('/');
+  await tab(page, /^Add$/);
+  await page.locator('#add-note-input').fill(note);
+  await addWord(page, 'candid');
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await context.setOffline(true);
+  await page.reload();
+  await tab(page, /^Deck$/);
+  await expect(page.getByText(note)).toBeVisible();
+  for (const screen of [/^Deck$/, /^Add$/, /^Study/]) {
+    await tab(page, screen);
+    await expect.poll(() => fontsOnScreen(page)).toEqual(['Inter']);
+  }
+});

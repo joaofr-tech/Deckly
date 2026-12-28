@@ -8,6 +8,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'masked-icon.svg'],
+      // The font also works without internet. Other alphabets come from the site when a word needs them.
+      workbox: { globPatterns: ['**/*.{js,css,html}', '**/inter-latin-*.woff2'] },
       manifest: {
         name: 'Deckly - English Vocabulary Deck',
         short_name: 'Deckly',
