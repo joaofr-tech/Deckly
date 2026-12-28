@@ -104,7 +104,7 @@ export default function AuthModal({ onClose }: { onClose: () => void }) {
       aria-modal="true"
       aria-labelledby="auth-modal-title"
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/35 dark:bg-black/65 backdrop-blur-[3px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-black/35 backdrop-blur-[3px] flex items-end sm:items-center justify-center p-0 sm:p-4"
     >
       <div
         onClick={e => e.stopPropagation()}
@@ -155,7 +155,7 @@ export default function AuthModal({ onClose }: { onClose: () => void }) {
         {notice && (
           <div
             role="status"
-            className="mb-4 px-3.5 py-2.5 rounded-xl bg-learned/10 border border-learned/20 text-learned text-xs leading-relaxed"
+            className="mb-4 px-3.5 py-2.5 rounded-xl bg-accent/10 border border-accent/20 text-accent text-xs leading-relaxed"
           >
             {notice}
           </div>

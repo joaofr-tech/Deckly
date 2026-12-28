@@ -9,13 +9,11 @@ import AuthModal from './components/AuthModal';
 import { GUEST_ID } from './db/decklyDb';
 import { wordsRepo } from './db/wordsRepository';
 import { syncEngine, type SyncState } from './services/syncEngine';
-import { useTheme } from './lib/theme';
 
 const LOOK_FOR_NEWS_MS = 30_000;
 
 function MainApp() {
   const { user, hasSession, linkResult, clearLinkResult, signOut } = useAuth();
-  const { theme, toggleTheme } = useTheme();
   const [activeTab, setActiveTab] = useState<TabType>('study');
   const [deckFilter, setDeckFilter] = useState<DeckFilter>('active');
   const [engineState, setEngineState] = useState<SyncState>('syncing');
@@ -93,8 +91,6 @@ function MainApp() {
         syncState={syncState}
         pendingCount={pendingCount}
         userEmail={user?.email}
-        theme={theme}
-        onToggleTheme={toggleTheme}
         onLogout={handleSignOut}
         onOpenAuth={() => setIsAuthOpen(true)}
         onManualSync={handleManualSync}

@@ -153,7 +153,7 @@ export default function DeckManager({
             }}
             className={`pb-2.5 -mb-px border-b-2 text-sm font-medium transition-colors inline-flex items-center gap-2 ${
               filter === 'active'
-                ? 'border-ink text-ink'
+                ? 'border-accent text-accent'
                 : 'border-transparent text-muted hover:text-ink'
             }`}
           >
@@ -172,7 +172,7 @@ export default function DeckManager({
             }}
             className={`pb-2.5 -mb-px border-b-2 text-sm font-medium transition-colors inline-flex items-center gap-2 ${
               filter === 'mastered'
-                ? 'border-ink text-ink'
+                ? 'border-accent text-accent'
                 : 'border-transparent text-muted hover:text-ink'
             }`}
           >
@@ -224,7 +224,7 @@ export default function DeckManager({
                       onKeyDown={e => e.key === 'Escape' && cancelEdit()}
                       aria-label="Edit word"
                       placeholder="Word"
-                      className="w-full px-3 py-2 rounded-lg bg-surface border border-line text-base sm:text-sm font-medium text-ink focus:outline-none focus:border-accent"
+                      className="w-full px-3 py-2 rounded-lg bg-surface border border-line text-base sm:text-sm font-medium text-ink placeholder:text-muted focus:outline-none focus:border-accent"
                     />
                     <input
                       type="text"
@@ -233,7 +233,7 @@ export default function DeckManager({
                       onKeyDown={e => e.key === 'Escape' && cancelEdit()}
                       aria-label="Edit note"
                       placeholder="Note or context (optional)"
-                      className="w-full px-3 py-2 rounded-lg bg-surface border border-line text-base sm:text-xs text-secondary focus:outline-none focus:border-accent"
+                      className="w-full px-3 py-2 rounded-lg bg-surface border border-line text-base sm:text-xs text-secondary placeholder:text-muted focus:outline-none focus:border-accent"
                     />
                     <div className="flex items-center justify-end gap-2 pt-1">
                       <button
@@ -317,7 +317,7 @@ export default function DeckManager({
                         onClick={() => handleMarkMastered(item.id)}
                         title="Mark as mastered"
                         aria-label={`Mark ${item.word} as mastered`}
-                        className="p-2 rounded-lg text-muted hover:text-learned hover:bg-learned/10 transition-colors"
+                        className="p-2 rounded-lg text-muted hover:text-accent hover:bg-accent/10 transition-colors"
                       >
                         <Check className="w-3.5 h-3.5" />
                       </button>

@@ -128,10 +128,8 @@ export default function AddWordForm({ userId, onWordAdded }: AddWordFormProps) {
             type="button"
             onClick={handleSave}
             disabled={!word.trim()}
-            className={`ml-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium active:scale-[0.98] transition-colors duration-150 ${
-              justAdded
-                ? 'bg-learned text-white'
-                : 'bg-accent hover:bg-accent-hover text-white disabled:opacity-40 disabled:hover:bg-accent'
+            className={`ml-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-accent text-white text-sm font-medium active:scale-[0.98] transition-colors duration-150 ${
+              justAdded ? '' : 'hover:bg-accent-hover disabled:opacity-40 disabled:hover:bg-accent'
             }`}
           >
             {justAdded ? (
