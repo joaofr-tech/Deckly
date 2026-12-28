@@ -44,7 +44,7 @@ class Device {
   async add(word: string, note = '') {
     await this.tab('Add');
     await this.page.getByPlaceholder('English word or phrase...').fill(word);
-    await this.page.getByPlaceholder('Meaning, translation, or context (optional)').fill(note);
+    await this.page.getByPlaceholder('Meaning or context (optional)').fill(note);
     await this.page.getByRole('button', { name: 'Add word' }).click();
     await expect(this.page.getByText(word, { exact: true })).toBeVisible();
   }
