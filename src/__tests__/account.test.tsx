@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Cloud } from '../test/cloud';
 import { ACCOUNT, createDevice, type Device } from '../test/device';
@@ -37,11 +37,15 @@ describe('the account on the screen', () => {
     fill(email, password);
     await screen.findByTitle(/sign out/i);
   };
+  const expectSynced = async (timeout = 1000) => {
+    await waitFor(() => expect(screen.getByRole('banner')).toHaveAttribute('data-sync', 'synced'), { timeout });
+    expect(screen.queryByText(/^synced$/i)).toBeNull();
+  };
   const addWord = async (word: string) => {
     press(/^add$/i);
     const input = screen.getByPlaceholderText(/english word or phrase/i);
     fireEvent.change(input, { target: { value: word } });
-    fireEvent.keyDown(input, { key: 'Enter' });
+    press(/add word/i);
     await screen.findByText(word);
   };
 
@@ -129,26 +133,36 @@ describe('the account on the screen', () => {
       await addWord('wanderlust');
       await signIn();
       await waitFor(async () => expect(await cloud.query(`select word from public.deckly_words`)).toEqual([{ word: 'wanderlust' }]));
-      expect(await screen.findByText('Synced')).toBeVisible();
+      await expectSynced();
     });
   });
 
   describe('signing out', () => {
     beforeEach(async () => { await cloud.addUser(ACCOUNT.email, ACCOUNT.password); });
 
-    it('warns about words that did not go up, and keeps them for the next sign-in', async () => {
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const confirmSignOut = () => {
+      const dialog = screen.getByRole('dialog', { name: /sign out\?/i });
+      fireEvent.click(within(dialog).getByRole('button', { name: /^sign out$/i }));
+    };
+
+    it('warns in a popup about words that did not go up, and keeps them for the next sign-in', async () => {
       await open();
       await signIn();
       phone.state.online = false;
       await addWord('fragile');
 
       fireEvent.click(screen.getByTitle(/sign out/i));
-      await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
-      expect(confirm.mock.calls[0][0]).toMatch(/1 word/i);
-      expect(screen.getByTitle(/sign out/i)).toBeVisible(); // chose to stay
+      const dialog = await screen.findByRole('dialog', { name: /sign out\?/i });
+      expect(within(dialog).getByText(/1 word has changes that did not go up yet/i)).toBeVisible();
+
+      // Choosing Cancel keeps the user signed in.
+      fireEvent.click(within(dialog).getByRole('button', { name: /^cancel$/i }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.getByTitle(/sign out/i)).toBeVisible();
 
       fireEvent.click(screen.getByTitle(/sign out/i));
+      await screen.findByRole('dialog', { name: /sign out\?/i });
+      confirmSignOut();
       expect(await screen.findByRole('button', { name: /^sign in$/i })).toBeVisible();
       press(/^study/i);
       expect(await screen.findByText('Just Do It.')).toBeVisible(); // hidden from whoever comes next
@@ -156,17 +170,21 @@ describe('the account on the screen', () => {
       phone.state.online = true;
       await signIn();
       await waitFor(async () => expect(await cloud.query(`select word from public.deckly_words`)).toEqual([{ word: 'fragile' }]));
-      expect(await screen.findByText('fragile')).toBeVisible();
+      expect((await screen.findAllByText('fragile'))[0]).toBeVisible();
     });
 
-    it('does not ask anything when every word went up, and leaves none on the device', async () => {
-      const confirm = vi.spyOn(window, 'confirm');
+    it('asks for confirmation even when every word went up, and leaves none on the device after confirming', async () => {
       await open();
       await signIn();
       await addWord('safe');
+
       fireEvent.click(screen.getByTitle(/sign out/i));
+      const dialog = await screen.findByRole('dialog', { name: /sign out\?/i });
+      await waitFor(() => expect(within(dialog).getByText(/your words stay saved in your account/i)).toBeVisible());
+      expect(screen.getByTitle(/sign out/i)).toBeVisible(); // did not sign out immediately
+
+      confirmSignOut();
       expect(await screen.findByRole('button', { name: /^sign in$/i })).toBeVisible();
-      expect(confirm).not.toHaveBeenCalled();
       expect(await cloud.query(`select word from public.deckly_words`)).toEqual([{ word: 'safe' }]);
       expect(await phone.app.db.words.count()).toBe(0);
     });
@@ -178,6 +196,8 @@ describe('the account on the screen', () => {
       await signIn();
       expect(cloud.activeSessions(ACCOUNT.email)).toBe(2);
       fireEvent.click(screen.getByTitle(/sign out/i));
+      await screen.findByRole('dialog', { name: /sign out\?/i });
+      confirmSignOut();
       await waitFor(() => expect(cloud.activeSessions(ACCOUNT.email)).toBe(1));
       expect(await computer.sync()).toMatchObject({ success: true });
     });
@@ -194,10 +214,10 @@ describe('the account on the screen', () => {
     await computer.add('newcomer');
     await computer.sync();
     await phone.run(() => { document.dispatchEvent(new Event('visibilitychange')); });
-    expect(await screen.findByText('newcomer')).toBeVisible();
+    expect((await screen.findAllByText('newcomer'))[0]).toBeVisible();
 
     // The phone sleeps in the middle of a request, and the answer never comes.
-    press(/^deck$/i);
+    press(/^add$/i);
     let asleep = false;
     cloud.onRequest = () => {
       if (asleep) return;
@@ -217,7 +237,7 @@ describe('the account on the screen', () => {
     await open();
     await signIn();
     await addWord('faithful');
-    expect(await screen.findByText('Synced', {}, { timeout: 4000 })).toBeVisible();
+    await expectSynced(4000);
 
     cloud.endAllSessions();
     cloud.at('15:00');
@@ -230,7 +250,7 @@ describe('the account on the screen', () => {
     press(/sign in to sync/i);
     fill(ACCOUNT.email, ACCOUNT.password);
     await waitFor(async () => expect(await cloud.query(`select word from public.deckly_words order by word`)).toEqual([{ word: 'faithful' }, { word: 'second' }]));
-    expect(await screen.findByText('Synced')).toBeVisible();
+    await expectSynced();
   });
 
   it('opens offline with the words of the account, even after the session expired', async () => {
@@ -238,14 +258,14 @@ describe('the account on the screen', () => {
     await open();
     await signIn();
     await addWord('patience');
-    expect(await screen.findByText('Synced', {}, { timeout: 4000 })).toBeVisible();
+    await expectSynced(4000);
     cleanup();
 
     cloud.at('15:00');
     phone.state.online = false;
     await phone.reopen();
     await open();
-    expect(await screen.findByText('patience')).toBeVisible();
+    expect((await screen.findAllByText('patience'))[0]).toBeVisible();
     expect(screen.getByTitle(/sign out/i)).toBeVisible();
     await addWord('offline word');
     expect(await screen.findByText(/offline \(1\)/i)).toBeVisible();
@@ -268,7 +288,7 @@ describe('the account on the screen', () => {
 
     await open();
     await signIn({ email: 'bruno@example.com', password: 'bruno-pass' });
-    expect(await screen.findByText('Synced')).toBeVisible();
+    await expectSynced();
     expect(screen.getByText('Just Do It.')).toBeVisible();
     expect(await cloud.query(`select word from public.deckly_words`)).toEqual([]);
   });

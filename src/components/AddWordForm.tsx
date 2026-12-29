@@ -1,188 +1,146 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { Check, Plus, X } from 'lucide-react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { flushSync } from 'react-dom';
+import { Check, Plus } from 'lucide-react';
 import { wordsRepo } from '../db/wordsRepository';
 import { syncEngine } from '../services/syncEngine';
+import Button from './Button';
+import CardField from './CardField';
+import FlipCard, { CardBack } from './FlipCard';
 import type { WordItem } from '../types/word';
+
+/** A card that was not added yet. */
+export interface Draft {
+  word: string;
+  meaning: string;
+}
+
+export const EMPTY_DRAFT: Draft = { word: '', meaning: '' };
 
 interface AddWordFormProps {
   userId: string;
-  onWordAdded?: (word: WordItem) => void;
+  words: WordItem[] | undefined;
+  draft: Draft;
+  onDraftChange: (draft: Draft) => void;
 }
 
-export default function AddWordForm({ userId, onWordAdded }: AddWordFormProps) {
-  const [word, setWord] = useState('');
-  const [notes, setNotes] = useState('');
-  const [recentWords, setRecentWords] = useState<WordItem[]>([]);
-  const [justAdded, setJustAdded] = useState(false);
-  const wordInputRef = useRef<HTMLInputElement>(null);
-  const addedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+const ADDED_MS = 1100;
 
-  const existingWords = useLiveQuery(() => wordsRepo.getAllWords(userId), [userId]);
+/** The same card of the study screen, still to be written: the word on the front, its meaning on the back. */
+export default function AddWordForm({ userId, words, draft, onDraftChange }: AddWordFormProps) {
+  const [turned, setTurned] = useState(false);
+  const [addedId, setAddedId] = useState<string | null>(null);
+  const wordRef = useRef<HTMLTextAreaElement>(null);
+  const meaningRef = useRef<HTMLTextAreaElement>(null);
+
+  const word = draft.word.trim();
+  const isRepeated = words?.some(w => w.word.toLowerCase() === word.toLowerCase());
+  const showAdded = Boolean(addedId && !word);
 
   useEffect(() => {
-    wordInputRef.current?.focus();
-    return () => {
-      if (addedTimerRef.current) clearTimeout(addedTimerRef.current);
-    };
-  }, []);
+    if (!addedId) return;
+    const timer = setTimeout(() => setAddedId(null), ADDED_MS);
+    return () => clearTimeout(timer);
+  }, [addedId]);
 
-  const duplicateMatch = useMemo(() => {
-    const query = word.trim().toLowerCase();
-    if (!query || !existingWords) return null;
-    return existingWords.find(item => item.word.toLowerCase() === query) ?? null;
-  }, [existingWords, word]);
+  const showSide = (side: 'word' | 'meaning') => {
+    flushSync(() => setTurned(side === 'meaning')); // the field of the hidden side cannot have the cursor
+    (side === 'word' ? wordRef : meaningRef).current?.focus({ preventScroll: true });
+  };
 
-  const handleSave = async () => {
-    const trimmed = word.trim();
-    if (!trimmed) return;
-
-    const saved = await wordsRepo.addWord(userId, trimmed, notes.trim());
-    setRecentWords(prev => [saved, ...prev.slice(0, 9)]);
-    setWord('');
-    setNotes('');
-    setJustAdded(true);
-    if (addedTimerRef.current) clearTimeout(addedTimerRef.current);
-    addedTimerRef.current = setTimeout(() => setJustAdded(false), 1100);
-
+  const save = async () => {
+    if (!word) return showSide('word');
+    const added = await wordsRepo.addWord(userId, word, draft.meaning);
     syncEngine.triggerDebouncedSync(userId);
-    onWordAdded?.(saved);
-    wordInputRef.current?.focus();
+    onDraftChange(EMPTY_DRAFT);
+    setAddedId(added.id);
+    showSide('word');
   };
 
-  const handleRemoveRecent = async (id: string) => {
-    await wordsRepo.deleteWord(id);
-    setRecentWords(prev => prev.filter(item => item.id !== id));
-    syncEngine.triggerDebouncedSync(userId);
+  // Holding Enter does not go through the two sides at once.
+  const handleWordKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') onDraftChange(EMPTY_DRAFT);
+    else if (e.key !== 'Enter' && (e.key !== 'Tab' || e.shiftKey || !word)) return;
+    else if (word && !e.repeat) showSide('meaning');
+    e.preventDefault();
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      handleSave();
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      setWord('');
-      setNotes('');
-    }
+  const handleMeaningKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' || (e.key === 'Tab' && e.shiftKey)) showSide('word');
+    else if (e.key !== 'Enter' || e.shiftKey) return;
+    else if (!e.repeat) save();
+    e.preventDefault();
   };
+
+  const keepCursor = (e: React.MouseEvent) => e.preventDefault(); // the keyboard of the phone stays open
 
   return (
-    <div className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10 pb-24 sm:pb-12 flex flex-col gap-8">
-      <div>
-        <h1 className="text-xl font-semibold tracking-[-0.02em] text-ink">Add words</h1>
-        <p className="text-sm text-secondary mt-1">
-          Save words as you watch or read.
-        </p>
+    <div>
+      <div
+        onClick={() => (turned ? meaningRef : wordRef).current?.focus({ preventScroll: true })}
+        className="grid grid-cols-1 min-h-[200px] sm:min-h-[260px] cursor-text"
+      >
+        <FlipCard
+          turned={turned}
+          front={
+            <>
+              <label htmlFor="add-word-input" className="sr-only">English word or phrase</label>
+              <CardField
+                id="add-word-input"
+                ref={wordRef}
+                autoFocus
+                value={draft.word}
+                onChange={text => onDraftChange({ ...draft, word: text.replace(/\n/g, ' ') })}
+                onKeyDown={handleWordKeyDown}
+                placeholder="English word or phrase"
+                enterKeyHint="next"
+                className="word-display my-auto font-semibold text-ink"
+              />
+              {isRepeated && (
+                <p role="status" className="absolute bottom-4 inset-x-4 text-xs text-later">Already in your words.</p>
+              )}
+            </>
+          }
+          back={
+            <CardBack word={word} meaning={draft.meaning}>
+              <label htmlFor="add-note-input" className="sr-only">Meaning</label>
+              <CardField
+                id="add-note-input"
+                ref={meaningRef}
+                value={draft.meaning}
+                onChange={meaning => onDraftChange({ ...draft, meaning })}
+                onKeyDown={handleMeaningKeyDown}
+                placeholder="Meaning (optional)"
+                enterKeyHint="done"
+              />
+            </CardBack>
+          }
+        />
       </div>
 
-      {/* Unified paper-card composer */}
-      <div className="bg-surface border border-line rounded-2xl shadow-card overflow-hidden focus-within:border-line-strong transition-colors">
-        <div className="px-5 pt-4 pb-3">
-          <label htmlFor="add-word-input" className="sr-only">
-            English word or phrase
-          </label>
-          <input
-            id="add-word-input"
-            ref={wordInputRef}
-            type="text"
-            value={word}
-            onChange={e => setWord(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder="English word or phrase..."
-            autoComplete="off"
-            className="w-full bg-transparent text-lg font-medium text-ink placeholder:text-muted focus:outline-none tracking-[-0.01em]"
-          />
-        </div>
+      <div className="mt-6 grid grid-cols-2 gap-3">
+        <Button className="h-12" onMouseDown={keepCursor} onClick={() => showSide(turned ? 'word' : 'meaning')}>
+          Flip
+        </Button>
+        <Button look="main" className="h-12" disabled={!word && !showAdded} onMouseDown={keepCursor} onClick={save}>
+          {showAdded ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+          {showAdded ? 'Added' : 'Add word'}
+        </Button>
+      </div>
 
-        <div className="mx-5 border-t border-line" />
-
-        <div className="px-5 py-3">
-          <label htmlFor="add-note-input" className="sr-only">
-            Note or context
-          </label>
-          <input
-            id="add-note-input"
-            type="text"
-            value={notes}
-            onChange={e => setNotes(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder="Meaning or context (optional)"
-            className="w-full bg-transparent text-base sm:text-sm text-secondary placeholder:text-muted focus:outline-none"
-          />
-        </div>
-
-        {duplicateMatch && (
-          <div className="px-5 pb-3 text-xs text-later" role="status">
-            {duplicateMatch.status === 'active'
-              ? 'Already in your active deck.'
-              : 'Already in mastered. Saving adds a new card.'}
-          </div>
+      <div className="mt-4 h-4 hidden sm:flex items-center justify-center gap-5 text-xs text-muted" aria-hidden="true">
+        {turned ? (
+          <>
+            <span>Enter add</span>
+            <span>Shift + Enter new line</span>
+            <span>Esc flip back</span>
+          </>
+        ) : (
+          <>
+            <span>Enter flip</span>
+            <span>Esc clear</span>
+          </>
         )}
-
-        <div className="px-5 py-3 bg-canvas/60 border-t border-line flex items-center justify-between gap-3">
-          <span className="text-xs text-muted hidden sm:inline">
-            Enter to add, Esc to clear
-          </span>
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={!word.trim()}
-            className={`ml-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-accent text-white text-sm font-medium active:scale-[0.98] transition-colors duration-150 ${
-              justAdded ? '' : 'hover:bg-accent-hover disabled:opacity-40 disabled:hover:bg-accent'
-            }`}
-          >
-            {justAdded ? (
-              <>
-                <Check className="w-4 h-4" />
-                Added
-              </>
-            ) : (
-              <>
-                <Plus className="w-4 h-4" />
-                Add word
-              </>
-            )}
-          </button>
-        </div>
       </div>
-
-      {/* Session additions — flat hairline list */}
-      {recentWords.length > 0 && (
-        <section aria-label="Added this session" className="flex flex-col gap-2.5">
-          <div className="flex items-center justify-between px-1">
-            <h2 className="text-xs font-medium text-secondary">
-              Added this session
-            </h2>
-            <span className="text-xs text-muted tabular-nums">{recentWords.length}</span>
-          </div>
-
-          <ul className="bg-surface border border-line rounded-2xl divide-y divide-line overflow-hidden">
-            {recentWords.map(item => (
-              <li
-                key={item.id}
-                className="flex items-center justify-between gap-3 px-4 py-3"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-ink truncate">{item.word}</p>
-                  {item.notes && (
-                    <p className="text-xs text-secondary truncate mt-0.5">{item.notes}</p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleRemoveRecent(item.id)}
-                  title="Remove word"
-                  aria-label={`Remove ${item.word}`}
-                  className="p-1.5 rounded-lg text-muted hover:text-danger hover:bg-danger/10 transition-colors shrink-0"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
     </div>
   );
 }

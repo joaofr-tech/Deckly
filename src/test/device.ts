@@ -2,6 +2,7 @@
 import Dexie from 'dexie';
 import { IDBFactory } from 'fake-indexeddb';
 import { vi } from 'vitest';
+import { answer, scheduleOf, waitOf } from '../lib/schedule';
 import { SERVER_URL, type Cloud } from './cloud';
 
 class MemoryStorage {
@@ -43,13 +44,19 @@ export async function createDevice(cloud: Cloud, options: { clockError?: number;
     const { supabase } = await import('../lib/supabaseClient');
     const { db } = await import('../db/decklyDb');
     const { wordsRepo } = await import('../db/wordsRepository');
+    const { now } = await import('../lib/serverClock');
     const { syncEngine } = await import('../services/syncEngine');
     const { default: App } = await import('../App');
-    return { supabase, db, wordsRepo, syncEngine, App };
+    return { supabase, db, wordsRepo, now, syncEngine, App };
   });
 
   let app = await load();
   let owner = 'local-guest';
+
+  const reply = async (word: string, remembered: boolean) => {
+    const item = await device.find(word);
+    return run(() => app.wordsRepo.saveSchedule(item.id, answer(item, remembered, app.now(), 0)));
+  };
 
   const device = {
     storage, disk, state, run,
@@ -68,8 +75,9 @@ export async function createDevice(cloud: Cloud, options: { clockError?: number;
     },
     sync: () => run(() => app.syncEngine.syncAll(owner)),
     add: (word: string, notes?: string) => run(() => app.wordsRepo.addWord(owner, word, notes)),
-    async learn(word: string) { const { id } = await device.find(word); return run(() => app.wordsRepo.markMastered(id)); },
-    async restore(word: string) { const { id } = await device.find(word); return run(() => app.wordsRepo.restoreToDeck(id)); },
+    /** The answers of Study: "Got it" and "Again". */
+    gotIt: (word: string) => reply(word, true),
+    again: (word: string) => reply(word, false),
     async remove(word: string) { const { id } = await device.find(word); return run(() => app.wordsRepo.deleteWord(id)); },
 
     async find(word: string) {
@@ -77,10 +85,13 @@ export async function createDevice(cloud: Cloud, options: { clockError?: number;
       if (!found) throw new Error(`"${word}" is not on this device`);
       return found;
     },
-    /** What the user can see: each word with its state. */
+    /** Each word of this device with the wait that its last answer gave: "10 min", "1 day". */
     async deck(): Promise<Record<string, string>> {
       const words = await run(() => app.db.words.filter(w => !w.is_deleted).toArray());
-      return Object.fromEntries(words.map(w => [w.word, w.status]));
+      return Object.fromEntries(words.map(w => {
+        const schedule = scheduleOf(w);
+        return [w.word, schedule.due_at === null ? 'new' : waitOf(schedule)];
+      }));
     }
   };
   return device;

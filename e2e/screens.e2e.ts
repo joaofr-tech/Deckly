@@ -2,11 +2,15 @@ import { expect, test, type Page } from '@playwright/test';
 
 const tab = (page: Page, name: RegExp) => page.getByRole('navigation').getByRole('button', { name }).click();
 
-async function addWord(page: Page, word: string) {
+async function addWord(page: Page, word: string, meaning?: string) {
   await tab(page, /^Add$/);
-  await page.getByPlaceholder('English word or phrase...').fill(word);
-  await page.keyboard.press('Enter');
-  await expect(page.getByText(word, { exact: true })).toBeVisible();
+  await page.getByPlaceholder('English word or phrase').fill(word);
+  if (meaning) {
+    await page.getByRole('button', { name: 'Flip' }).click();
+    await page.getByPlaceholder('Meaning (optional)').fill(meaning);
+  }
+  await page.getByRole('button', { name: 'Add word' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: word })).toBeVisible();
 }
 
 test.describe('phone', () => {
@@ -23,13 +27,14 @@ test.describe('phone', () => {
     await addWord(page, 'candid');
     await check(2);
     await tab(page, /^Study/);
-    await page.getByRole('button', { name: 'Add note' }).click();
+    await page.getByRole('button', { name: 'Show answer' }).click();
+    await page.getByRole('button', { name: 'Add meaning' }).click();
     await check(1);
-    await tab(page, /^Deck$/);
+    await tab(page, /^Add$/);
     await page.getByTitle('Edit word').click();
-    await check(3);
+    await check(4);
     await page.getByRole('button', { name: 'Sign In', exact: true }).click();
-    await check(5);
+    await check(6);
   });
 });
 
@@ -49,9 +54,9 @@ for (const width of [640, 1024]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/');
     await addWord(page, 'candid');
-    const deck = (await page.getByRole('navigation').getByRole('button', { name: 'Deck' }).boundingBox())!;
+    const addTab = (await page.getByRole('navigation').getByRole('button', { name: 'Add' }).boundingBox())!;
     const status = (await page.getByRole('banner').getByRole('button', { name: /^Sign in to sync/ }).boundingBox())!;
-    expect(status.x).toBeGreaterThanOrEqual(deck.x + deck.width);
+    expect(status.x).toBeGreaterThanOrEqual(addTab.x + addTab.width);
   });
 }
 
@@ -69,16 +74,39 @@ async function fontsOnScreen(page: Page) {
 test('every letter is in Inter, also without internet', async ({ page, context }) => {
   const note = 'sincero, não é "cândido" /ˈkændɪd/';
   await page.goto('/');
-  await tab(page, /^Add$/);
-  await page.locator('#add-note-input').fill(note);
-  await addWord(page, 'candid');
+  await addWord(page, 'candid', note);
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await context.setOffline(true);
   await page.reload();
-  await tab(page, /^Deck$/);
+  await tab(page, /^Add$/);
   await expect(page.getByText(note)).toBeVisible();
-  for (const screen of [/^Deck$/, /^Add$/, /^Study/]) {
+  for (const screen of [/^Add$/, /^Study/]) {
     await tab(page, screen);
     await expect.poll(() => fontsOnScreen(page)).toEqual(['Inter']);
   }
+});
+
+test('opens on Study, flips front and back to add and review, and schedules the next review', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('navigation').getByRole('button', { name: /^Study/ })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByText('Just Do It.')).toBeVisible();
+
+  await addWord(page, 'candid', 'honest and direct');
+  await tab(page, /^Study/);
+
+  await expect(page.getByRole('heading', { name: 'candid', exact: true })).toBeVisible();
+  await expect(page.getByText('honest and direct')).toBeHidden();
+
+  await page.getByRole('button', { name: 'Show answer' }).click();
+  await expect(page.getByText('honest and direct')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Again.*1 min/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Got it.*10 min/i })).toBeVisible();
+
+  await page.getByRole('button', { name: /Got it/i }).click();
+  await expect(page.getByText(/comes back in 10 min/i)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Show answer' }).click();
+  await page.getByRole('button', { name: /Got it.*1 day/i }).click();
+  await expect(page.getByText('Just Do It.')).toBeVisible();
+  await expect(page.getByText('Next review tomorrow')).toBeVisible();
 });
