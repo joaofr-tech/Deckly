@@ -47,6 +47,13 @@ body {
   text-wrap: balance;
 }
 
+/* One of the two sides of a card (components/FlipCard.tsx): both in the same place, each one visible only from the front. */
+.card-side {
+  grid-area: 1 / 1;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
 .chrome-surface {
   background-color: rgb(var(--bg-canvas) / 0.84);
   backdrop-filter: blur(18px) saturate(160%);

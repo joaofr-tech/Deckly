@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { answer, scheduleOf } from '../../lib/schedule';
 import { db } from '../decklyDb';
 import { wordsRepo } from '../wordsRepository';
 
@@ -20,21 +21,25 @@ describe('wordsRepository', () => {
     expect(saved?.word).toBe('serendipity');
   });
 
-  it('updates word status to mastered', async () => {
+  it('saves when a word comes back', async () => {
     const item = await wordsRepo.addWord('test-user', 'ephemeral');
-    await wordsRepo.markMastered(item.id);
+    const schedule = answer(item, true, Date.now(), 0);
+    await wordsRepo.saveSchedule(item.id, schedule);
 
     const updated = await db.words.get(item.id);
-    expect(updated?.status).toBe('mastered');
-    expect(updated?.sync_status).toBe('pending_sync');
+    expect(updated).toMatchObject({ ...schedule, sync_status: 'pending_sync' });
+    expect(Date.parse(updated!.updated_at)).toBeGreaterThan(Date.parse(item.updated_at));
   });
 
-  it('re-queues word (keeps active)', async () => {
+  it('keeps the day of a word that the first version marked as mastered when something else in it changes', async () => {
     const item = await wordsRepo.addWord('test-user', 'resilience');
-    await wordsRepo.requeueWord(item.id);
+    await db.words.update(item.id, { status: 'mastered', updated_at: '2026-01-05T12:00:00.000Z' });
+    const before = scheduleOf((await db.words.get(item.id))!);
 
+    await wordsRepo.updateWord(item.id, 'resilience', 'getting back up');
     const updated = await db.words.get(item.id);
-    expect(updated?.status).toBe('active');
+    expect(updated).toMatchObject({ ...before, status: 'active', notes: 'getting back up' });
+    expect(scheduleOf(updated!)).toEqual(before);
   });
 
   it('soft deletes and restores a word', async () => {
@@ -44,6 +49,7 @@ describe('wordsRepository', () => {
     const updated = await db.words.get(item.id);
     expect(updated?.is_deleted).toBe(true);
     expect(updated?.sync_status).toBe('pending_sync');
+    expect(await wordsRepo.getAllWords('test-user')).toEqual([]);
 
     await wordsRepo.undoDelete(item.id);
     const restored = await db.words.get(item.id);

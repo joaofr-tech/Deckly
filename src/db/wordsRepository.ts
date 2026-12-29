@@ -1,12 +1,16 @@
 import { db, GUEST_ID } from './decklyDb';
+import { scheduleOf } from '../lib/schedule';
 import { now } from '../lib/serverClock';
-import type { WordItem, WordStatus } from '../types/word';
+import type { Schedule, WordItem } from '../types/word';
 
-/** Every change is later than the version it replaces, whatever this device's clock says. */
+/**
+ * Every change is later than the version it replaces, whatever this device's clock says.
+ * It also writes the schedule in full: the one of a "mastered" word depends on `updated_at`, which changes here.
+ */
 async function change(id: string, fields: Partial<WordItem>): Promise<void> {
   await db.words.where('id').equals(id).modify(word => {
     const updated_at = new Date(Math.max(now(), Date.parse(word.updated_at) + 1)).toISOString();
-    Object.assign(word, fields, { updated_at, sync_status: 'pending_sync' });
+    Object.assign(word, scheduleOf(word), { status: 'active' }, fields, { updated_at, sync_status: 'pending_sync' });
   });
 }
 
@@ -31,17 +35,11 @@ export const wordsRepo = {
     return item;
   },
 
-  markMastered: (id: string) => change(id, { status: 'mastered' }),
-  requeueWord: (id: string) => change(id, { status: 'active' }),
-  restoreToDeck: (id: string) => change(id, { status: 'active' }),
+  saveSchedule: (id: string, schedule: Schedule) => change(id, schedule),
   updateWord: (id: string, word: string, notes?: string) =>
     change(id, { word: word.trim(), notes: notes?.trim() || undefined }),
   deleteWord: (id: string) => change(id, { is_deleted: true }),
   undoDelete: (id: string) => change(id, { is_deleted: false }),
-
-  getWords(userId: string, status: WordStatus): Promise<WordItem[]> {
-    return db.words.where('status').equals(status).and(w => !w.is_deleted && w.user_id === userId).toArray();
-  },
 
   getAllWords(userId: string): Promise<WordItem[]> {
     return db.words.where('user_id').equals(userId).and(w => !w.is_deleted).toArray();

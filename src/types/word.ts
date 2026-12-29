@@ -1,7 +1,21 @@
+/** 'mastered' only comes from the first version of the app. This one reads it as a word that comes back a few days later. */
 export type WordStatus = 'active' | 'mastered';
 export type SyncStatus = 'synced' | 'pending_sync';
 
-export interface WordItem {
+/** When a word comes back to be reviewed. See lib/schedule.ts. */
+export interface Schedule {
+  /** null: never answered. */
+  due_at: string | null;
+  /** Days between the last two reviews. 0 while the word is being learned. */
+  interval_days: number;
+  /** How much the interval grows when the word is remembered. */
+  ease: number;
+  /** Which of the short waits the word is in. null: it is past them and waits for days. */
+  step: number | null;
+}
+
+/** The schedule is empty in a word that was never answered. */
+export type WordItem = { [K in keyof Schedule]?: Schedule[K] | null } & {
   id: string;
   user_id: string;
   word: string;
@@ -11,4 +25,4 @@ export interface WordItem {
   updated_at: string;
   is_deleted: boolean;
   sync_status?: SyncStatus;
-}
+};
