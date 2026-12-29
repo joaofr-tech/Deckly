@@ -30,7 +30,7 @@ const SYNC_NOTICE: Partial<Record<SyncState, { icon: typeof WifiOff; text: strin
 };
 
 const NAV_ITEMS: { id: TabType; label: string; icon: typeof Layers }[] = [
-  { id: 'study', label: 'Study', icon: Layers },
+  { id: 'study', label: 'Recall', icon: Layers },
   { id: 'add', label: 'Add', icon: Plus },
 ];
 

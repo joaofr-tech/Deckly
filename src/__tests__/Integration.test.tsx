@@ -23,7 +23,7 @@ describe('Deckly Integration', () => {
 
     expect(await screen.findByText('wanderlust')).toBeVisible();
 
-    fireEvent.click(screen.getByRole('button', { name: /study/i }));
+    fireEvent.click(screen.getByRole('button', { name: /recall/i }));
 
     await waitFor(() => {
       expect(screen.getAllByText('wanderlust')[0]).toBeVisible();

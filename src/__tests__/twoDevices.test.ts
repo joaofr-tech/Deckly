@@ -42,7 +42,7 @@ describe('one account on a computer and a phone', () => {
     await phone.sync();
     cloud.at('10:02');
     await computer.sync();
-    expect(await computer.deck()).toEqual({ ephemeral: '10 min' });
+    expect(await computer.deck()).toEqual({ ephemeral: '1 day' });
   });
 
   it('gives a word the same schedule on both, whichever one is used to answer', async () => {
@@ -61,7 +61,7 @@ describe('one account on a computer and a phone', () => {
       waits.push((await there.deck()).candid);
       cloud.clock += 4 * DAY;
     }
-    expect(waits).toEqual(['10 min', '1 day', '5 days', '10 min', '1 day']);
+    expect(waits).toEqual(['1 day', '5 days', '10 days', '10 min', '1 day']);
     expect((await phone.find('candid')).ease).toBeCloseTo(2.3);
   });
 
@@ -120,7 +120,7 @@ describe('one account on a computer and a phone', () => {
     await computer.sync();
     cloud.at('10:11');
     await phone.sync();
-    expect(await phone.deck()).toEqual({ stubborn: '10 min' });
+    expect(await phone.deck()).toEqual({ stubborn: '1 day' });
   });
 
   describe('the same word changed on both devices', () => {
@@ -147,8 +147,8 @@ describe('one account on a computer and a phone', () => {
       await computer.sync();
       cloud.at('10:11');
       await phone.sync();
-      expect(await computer.deck()).toEqual({ resilience: '1 min' });
-      expect(await phone.deck()).toEqual({ resilience: '1 min' });
+      expect(await computer.deck()).toEqual({ resilience: '10 min' });
+      expect(await phone.deck()).toEqual({ resilience: '10 min' });
     });
 
     it('keeps the newest change when it arrives last', async () => {
@@ -180,7 +180,7 @@ describe('one account on a computer and a phone', () => {
       cloud.at('10:07');
       await computer.sync();
       await phone.sync();
-      expect(await computer.deck()).toEqual({ resilience: '10 min' });
+      expect(await computer.deck()).toEqual({ resilience: '1 day' });
       expect((await computer.find('resilience')).notes ?? null).toBe((await phone.find('resilience')).notes ?? null);
     });
   });
@@ -196,7 +196,7 @@ describe('one account on a computer and a phone', () => {
     await computer.sync();
     await computer.sync();
     await phone.signIn();
-    expect(await phone.deck()).toEqual({ serendipity: '10 min' });
+    expect(await phone.deck()).toEqual({ serendipity: '1 day' });
   });
 
   it('brings a whole deck to a new device, however few words the server puts in one answer', async () => {
@@ -236,7 +236,7 @@ describe('one account on a computer and a phone', () => {
       await phone.sync();
       cloud.at('10:10');
       await computer.sync();
-      const both = { 'from the computer': '10 min', 'from the phone': 'new' };
+      const both = { 'from the computer': '1 day', 'from the phone': 'new' };
       expect(await phone.deck()).toEqual(both);
       expect(await computer.deck()).toEqual(both);
     });
@@ -301,7 +301,7 @@ describe('one account on a computer and a phone', () => {
     await old('unknown', 'active');
     await phone.sync();
     await computer.sync();
-    expect(await computer.deck()).toEqual({ known: '4 days', unknown: '10 min' });
+    expect(await computer.deck()).toEqual({ known: '4 days', unknown: '1 day' });
 
     // Four days later it is a review like any other, and the first answer brings it to the new version.
     cloud.clock += 4 * DAY;

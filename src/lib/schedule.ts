@@ -6,8 +6,8 @@ import type { Schedule, WordItem } from '../types/word';
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
-/** Minutes between the answers while a word is being learned, and after a known word was forgotten. */
-const LEARNING_STEPS = [1, 10];
+/** Minutes before a forgotten word comes back in the same session. New words graduate to tomorrow on the first "Got it". */
+const LEARNING_STEPS = [1];
 const RELEARNING_STEPS = [10];
 /** Days until the review that follows the last step. */
 const FIRST_INTERVAL = 1;
@@ -52,9 +52,12 @@ const inDays = (interval_days: number, ease: number, time: number): Schedule => 
 export function scheduleOf(word: WordItem): Schedule {
   if (word.status === 'mastered') return inDays(MASTERED_INTERVAL, STARTING_EASE, Date.parse(word.updated_at));
   if (!word.due_at) return { due_at: null, interval_days: 0, ease: STARTING_EASE, step: 0 };
-  return {
-    due_at: word.due_at, interval_days: word.interval_days ?? 0, ease: word.ease ?? STARTING_EASE, step: word.step ?? null
-  };
+  const interval_days = word.interval_days ?? 0;
+  const steps = stepsOf(interval_days);
+  const step = word.step === null || word.step === undefined
+    ? null
+    : Math.min(Math.max(0, word.step), steps.length - 1);
+  return { due_at: word.due_at, interval_days, ease: word.ease ?? STARTING_EASE, step };
 }
 
 /** The schedule after an answer. `chance`, from 0 to 1, varies the long intervals a little. */
@@ -63,7 +66,7 @@ export function answer(word: WordItem, remembered: boolean, time: number, chance
 
   if (step !== null) {
     const next = remembered ? step + 1 : 0;
-    if (next === stepsOf(interval_days).length) return inDays(FIRST_INTERVAL, ease, time);
+    if (next >= stepsOf(interval_days).length) return inDays(FIRST_INTERVAL, ease, time);
     return inMinutes(next, interval_days, ease, time);
   }
   if (!remembered) {

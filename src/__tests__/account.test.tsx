@@ -164,7 +164,7 @@ describe('the account on the screen', () => {
       await screen.findByRole('dialog', { name: /sign out\?/i });
       confirmSignOut();
       expect(await screen.findByRole('button', { name: /^sign in$/i })).toBeVisible();
-      press(/^study/i);
+      press(/^recall/i);
       expect(await screen.findByText('Just Do It.')).toBeVisible(); // hidden from whoever comes next
 
       phone.state.online = true;
@@ -244,7 +244,7 @@ describe('the account on the screen', () => {
     await phone.run(() => { window.dispatchEvent(new Event('focus')); });
     expect(await screen.findByText(/sign in to sync/i)).toBeVisible();
     await addWord('second');
-    press(/^study/i);
+    press(/^recall/i);
     expect(await screen.findByText(/2 cards to review/i)).toBeVisible();
 
     press(/sign in to sync/i);

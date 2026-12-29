@@ -39,10 +39,10 @@ describe('StudyDeck', () => {
       expect(screen.getByText('happy accident')).toBeVisible();
     });
     expect(screen.getByRole('button', { name: /again.*1 min/i })).toBeVisible();
-    expect(screen.getByRole('button', { name: /got it.*10 min/i })).toBeVisible();
+    expect(screen.getByRole('button', { name: /got it.*1 day/i })).toBeVisible();
   });
 
-  it('schedules the word with spaced repetition, graduates after the learning steps, and supports Undo', async () => {
+  it('graduates a new word on the first Got it, repeats on Again, and supports Undo', async () => {
     const item = await wordsRepo.addWord('user-1', 'ephemeral');
 
     render(<LiveStudyDeck />);
@@ -51,18 +51,18 @@ describe('StudyDeck', () => {
       expect(screen.getAllByText('ephemeral')[0]).toBeVisible();
     });
 
-    // First Got it: moves to step 1 (10 min wait).
+    // Again keeps the word in today's session (1 min wait).
     fireEvent.click(screen.getByRole('button', { name: /show answer/i }));
-    fireEvent.click(screen.getByRole('button', { name: /got it.*10 min/i }));
+    fireEvent.click(screen.getByRole('button', { name: /again.*1 min/i }));
 
     await waitFor(async () => {
       const updated = await db.words.get(item.id);
-      expect(updated?.step).toBe(1);
+      expect(updated?.step).toBe(0);
       expect(updated?.interval_days).toBe(0);
       expect(updated?.due_at).toBeTruthy();
     });
 
-    // Second Got it: graduates to 1 day (tomorrow) and shows the finished screen.
+    // Got it graduates straight to 1 day (tomorrow) and shows the finished screen.
     fireEvent.click(await screen.findByRole('button', { name: /show answer/i }));
     fireEvent.click(await screen.findByRole('button', { name: /got it.*1 day/i }));
 
@@ -76,12 +76,12 @@ describe('StudyDeck', () => {
       expect(screen.getByText(/next review tomorrow/i)).toBeVisible();
     });
 
-    // Undo brings the card back to step 1 so it can be answered again right away.
+    // Undo brings the card back to step 0 so it can be answered again right away.
     fireEvent.click(screen.getByRole('button', { name: /undo/i }));
 
     await waitFor(async () => {
       const restored = await db.words.get(item.id);
-      expect(restored?.step).toBe(1);
+      expect(restored?.step).toBe(0);
     });
 
     fireEvent.click(await screen.findByRole('button', { name: /show answer/i }));

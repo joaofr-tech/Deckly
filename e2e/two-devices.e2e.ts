@@ -18,8 +18,8 @@ class Device {
     return device;
   }
 
-  tab(name: 'Study' | 'Add') {
-    const pattern = name === 'Study' ? /^Study/ : /^Add$/;
+  tab(name: 'Recall' | 'Add') {
+    const pattern = name === 'Recall' ? /^Recall/ : /^Add$/;
     return this.page.getByRole('navigation').getByRole('button', { name: pattern }).click();
   }
   async synced() {
@@ -66,14 +66,12 @@ class Device {
     await this.page.getByRole('button', { name: 'Add word' }).click();
     await expect(this.row(word)).toBeVisible();
   }
-  /** Answers "Got it" twice on the only new card so it graduates to tomorrow. */
+  /** Answers "Got it" on the only new card so it graduates straight to tomorrow. */
   async graduate(word: string) {
-    await this.tab('Study');
-    for (let i = 0; i < 2; i++) {
-      await expect(this.page.getByRole('heading', { name: word, exact: true }).first()).toBeVisible();
-      await this.page.getByRole('button', { name: 'Show answer' }).click();
-      await this.page.getByRole('button', { name: /Got it/i }).click();
-    }
+    await this.tab('Recall');
+    await expect(this.page.getByRole('heading', { name: word, exact: true }).first()).toBeVisible();
+    await this.page.getByRole('button', { name: 'Show answer' }).click();
+    await this.page.getByRole('button', { name: /Got it/i }).click();
   }
   row(word: string) { return this.page.getByRole('listitem').filter({ hasText: word }); }
   async has(word: string, when?: string) {
