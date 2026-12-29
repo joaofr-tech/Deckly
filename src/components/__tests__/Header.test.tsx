@@ -20,13 +20,14 @@ const show = (props: Partial<ComponentProps<typeof Header>> = {}) =>
 const topBar = () => within(screen.getByRole('banner')).getAllByRole('button').map(button => button.title || button.textContent);
 
 describe('Header', () => {
-  it('renders only Study and Add tabs, due count, and hides Synced when healthy', () => {
+  it('renders only Recall and Add tabs, due count, and hides Synced when healthy', () => {
     const onTabChange = vi.fn();
     show({ onTabChange, dueCount: 4, userEmail: 'test@example.com' });
 
     expect(screen.getByText('Deckly')).toBeDefined();
-    expect(screen.getByText('Study')).toBeDefined();
+    expect(screen.getByText('Recall')).toBeDefined();
     expect(screen.getByText('Add')).toBeDefined();
+    expect(screen.queryByText('Study')).toBeNull();
     expect(screen.queryByText('Deck')).toBeNull();
     expect(screen.getByText('4')).toBeDefined();
     expect(screen.queryByText(/synced/i)).toBeNull();

@@ -21,24 +21,31 @@ const range = (item: WordItem, time: number) =>
   [LOWEST, HIGHEST].map(chance => answer(item, true, time, chance).interval_days);
 
 describe('the answers of the first day', () => {
-  it('remembered twice: 10 minutes, then tomorrow', () => {
+  it('remembered once: goes straight to tomorrow without repeating today', () => {
     const first = answer(word(), true, jan(5), LOWEST);
-    expect(first).toEqual({ due_at: iso(jan(5, 10, 10)), interval_days: 0, ease: 2.5, step: 1 });
-
-    const second = answer(word(first), true, jan(5, 10, 10), LOWEST);
-    expect(second).toEqual({ due_at: iso(jan(6, 4)), interval_days: 1, ease: 2.5, step: null });
+    expect(first).toEqual({ due_at: iso(jan(6, 4)), interval_days: 1, ease: 2.5, step: null });
   });
 
-  it('forgotten: 1 minute, from any step, without making the word harder', () => {
+  it('forgotten: 1 minute, then tomorrow once remembered, without making the word harder', () => {
     const forgotten = { due_at: iso(jan(5, 10, 1)), interval_days: 0, ease: 2.5, step: 0 };
     expect(answer(word(), false, jan(5), LOWEST)).toEqual(forgotten);
-    expect(answer(word({ due_at: iso(jan(5)), interval_days: 0, ease: 2.5, step: 1 }), false, jan(5), LOWEST)).toEqual(forgotten);
+    expect(answer(word(forgotten), false, jan(5), LOWEST)).toEqual(forgotten);
+
+    const remembered = answer(word(forgotten), true, jan(5, 10, 1), LOWEST);
+    expect(remembered).toEqual({ due_at: iso(jan(6, 4)), interval_days: 1, ease: 2.5, step: null });
+  });
+
+  it('still handles a word saved in the old two-step learning queue (step 1)', () => {
+    const legacy = word({ due_at: iso(jan(5, 10, 10)), interval_days: 0, ease: 2.5, step: 1 });
+    expect(scheduleOf(legacy).step).toBe(0);
+    expect(answer(legacy, true, jan(5, 10, 10), LOWEST)).toEqual({ due_at: iso(jan(6, 4)), interval_days: 1, ease: 2.5, step: null });
+    expect(answer(legacy, false, jan(5, 10, 10), LOWEST)).toEqual({ due_at: iso(jan(5, 10, 11)), interval_days: 0, ease: 2.5, step: 0 });
   });
 
   it('a night that goes past midnight still belongs to the day before', () => {
-    const lastStep = word({ due_at: iso(jan(6, 1)), interval_days: 0, ease: 2.5, step: 1 });
-    expect(answer(lastStep, true, jan(6, 1, 30), LOWEST).due_at).toBe(iso(jan(6, 4)));
-    expect(answer(lastStep, true, jan(6, 4, 30), LOWEST).due_at).toBe(iso(jan(7, 4)));
+    const fresh = word();
+    expect(answer(fresh, true, jan(6, 1, 30), LOWEST).due_at).toBe(iso(jan(6, 4)));
+    expect(answer(fresh, true, jan(6, 4, 30), LOWEST).due_at).toBe(iso(jan(7, 4)));
   });
 });
 
@@ -139,7 +146,7 @@ it('writes the waits', () => {
   expect([1, 3, 30, 45, 61, 364, 365, 548].map(n => waitOf(days(n)))).toEqual(
     ['1 day', '3 days', '30 days', '1.5 months', '2 months', '12 months', '1 year', '1.5 years']);
   expect(waitOf(answer(word(), false, jan(5), LOWEST))).toBe('1 min');
-  expect(waitOf(answer(word(), true, jan(5), LOWEST))).toBe('10 min');
+  expect(waitOf(answer(word(), true, jan(5), LOWEST))).toBe('1 day');
   expect(waitOf(answer(inReview(6, 20), false, jan(6), LOWEST))).toBe('10 min');
 
   expect(whenOf(word(), jan(5))).toBe('new');

@@ -49,9 +49,48 @@ body {
 
 /* One of the two sides of a card (components/FlipCard.tsx): both in the same place, each one visible only from the front. */
 .card-side {
+  position: relative;
   grid-area: 1 / 1;
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
+}
+
+.card-side::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: #0c1a11;
+  opacity: var(--card-shade, 0);
+  pointer-events: none;
+}
+
+.card-table-shadow {
+  position: absolute;
+  inset: 0;
+  border-radius: 1rem;
+  pointer-events: none;
+}
+
+.card-table-shadow::before,
+.card-table-shadow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.card-table-shadow::before {
+  box-shadow: var(--shadow-card);
+  opacity: calc(1 - var(--card-lift, 0));
+}
+
+.card-table-shadow::after {
+  inset: 6px;
+  background: rgba(18, 28, 22, 0.3);
+  filter: blur(20px);
+  transform: translateY(30px);
+  opacity: var(--card-lift, 0);
 }
 
 .chrome-surface {
