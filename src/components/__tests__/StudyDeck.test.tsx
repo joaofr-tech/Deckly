@@ -112,25 +112,4 @@ describe('StudyDeck', () => {
     // Clicking the audio button must not flip the card to the meaning side.
     expect(screen.getByText('comprimido')).not.toBeVisible();
   });
-
-  it('shows the reference image on the back above the meaning and allows hiding it', async () => {
-    const item = await wordsRepo.addWord('user-1', 'pan', 'panela, frigideira');
-    await wordsRepo.saveImage(item.id, 'pan', 'https://upload.wikimedia.org/panela.jpg');
-
-    render(<LiveStudyDeck />);
-    await waitFor(() => expect(screen.getAllByText('pan')[0]).toBeVisible());
-
-    fireEvent.click(screen.getByRole('button', { name: /show answer/i }));
-    await waitFor(() => {
-      const img = screen.getByRole('img', { name: 'pan' });
-      expect(img).toBeVisible();
-      expect(img).toHaveAttribute('src', 'https://upload.wikimedia.org/panela.jpg');
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: /hide image/i }));
-    await waitFor(async () => {
-      expect(screen.queryByRole('img', { name: 'pan' })).toBeNull();
-      expect((await db.words.get(item.id))?.image_url).toBe('');
-    });
-  });
 });

@@ -41,14 +41,11 @@ export const wordsRepo = {
     await db.words.where('id').equals(id).modify(existing => {
       const updated_at = new Date(Math.max(now(), Date.parse(existing.updated_at) + 1)).toISOString();
       const wordChanged = existing.word !== trimmed;
-      const nextNotes = notes?.trim() || undefined;
-      const notesChanged = (existing.notes ?? undefined) !== nextNotes;
       Object.assign(
         existing,
         scheduleOf(existing),
-        { status: 'active', word: trimmed, notes: nextNotes },
-        wordChanged ? { phonetic: null, audio_url: null, image_url: null } : {},
-        !wordChanged && notesChanged && existing.image_url !== '' ? { image_url: null } : {},
+        { status: 'active', word: trimmed, notes: notes?.trim() || undefined },
+        wordChanged ? { phonetic: null, audio_url: null } : {},
         { updated_at, sync_status: 'pending_sync' }
       );
     });
@@ -64,18 +61,6 @@ export const wordsRepo = {
     });
     return saved;
   },
-  async saveImage(id: string, expectedWord: string, image_url: string): Promise<boolean> {
-    let saved = false;
-    await db.words.where('id').equals(id).modify(existing => {
-      if (existing.is_deleted || existing.word !== expectedWord) return;
-      if (existing.image_url === '' || existing.image_url === image_url) return;
-      const updated_at = new Date(Math.max(now(), Date.parse(existing.updated_at) + 1)).toISOString();
-      Object.assign(existing, scheduleOf(existing), { status: 'active', image_url, updated_at, sync_status: 'pending_sync' });
-      saved = true;
-    });
-    return saved;
-  },
-  clearImage: (id: string) => change(id, { image_url: '' }),
   deleteWord: (id: string) => change(id, { is_deleted: true }),
   undoDelete: (id: string) => change(id, { is_deleted: false }),
 
