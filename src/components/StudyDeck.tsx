@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, Check, Plus } from 'lucide-react';
 import { wordsRepo } from '../db/wordsRepository';
 import { answer, nextReview, pickWord, scheduleOf, waitOf, wordsForToday } from '../lib/schedule';
 import { now } from '../lib/serverClock';
-import { enrichWordImage, enrichWordPronunciation } from '../services/pronunciationService';
+import { enrichWordPronunciation } from '../services/pronunciationService';
 import { syncEngine } from '../services/syncEngine';
 import Button from './Button';
 import SwipeCard from './SwipeCard';
@@ -56,12 +56,6 @@ export default function StudyDeck({ userId, words, time, onNavigateToAdd }: Stud
     void enrichWordPronunciation(userId, card.id, card.word);
   }, [userId, card?.id, card?.word, card?.phonetic, card?.audio_url]);
 
-  // Fill in a free reference photo automatically when not yet looked up ('' means user hid it).
-  useEffect(() => {
-    if (!card || card.image_url !== undefined && card.image_url !== null) return;
-    void enrichWordImage(userId, card.id, card.word, card.notes);
-  }, [userId, card?.id, card?.word, card?.notes, card?.image_url]);
-
   const turn = () => setShown(s => s && { ...s, turned: !s.turned });
 
   const handleAnswer = async (remembered: boolean) => {
@@ -84,14 +78,6 @@ export default function StudyDeck({ userId, words, time, onNavigateToAdd }: Stud
 
   const handleSaveMeaning = async (word: WordItem, meaning: string) => {
     await wordsRepo.updateWord(word.id, word.word, meaning);
-    syncEngine.triggerDebouncedSync(userId);
-    if (word.image_url !== '') {
-      void enrichWordImage(userId, word.id, word.word, meaning, true);
-    }
-  };
-
-  const handleHideImage = async (word: WordItem) => {
-    await wordsRepo.clearImage(word.id);
     syncEngine.triggerDebouncedSync(userId);
   };
 
@@ -150,7 +136,6 @@ export default function StudyDeck({ userId, words, time, onNavigateToAdd }: Stud
               onTurn={turn}
               onAnswer={handleAnswer}
               onSaveMeaning={meaning => handleSaveMeaning(card, meaning)}
-              onHideImage={() => handleHideImage(card)}
             />
           ) : words && today.length === 0 && (
             <motion.div

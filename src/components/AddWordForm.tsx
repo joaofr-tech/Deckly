@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { Check, Plus } from 'lucide-react';
 import { wordsRepo } from '../db/wordsRepository';
-import { enrichWordImage, enrichWordPronunciation } from '../services/pronunciationService';
+import { enrichWordPronunciation } from '../services/pronunciationService';
 import { syncEngine } from '../services/syncEngine';
 import Button from './Button';
 import CardField from './CardField';
@@ -53,7 +53,6 @@ export default function AddWordForm({ userId, words, draft, onDraftChange }: Add
     const added = await wordsRepo.addWord(userId, word, draft.meaning);
     syncEngine.triggerDebouncedSync(userId);
     void enrichWordPronunciation(userId, added.id, added.word);
-    void enrichWordImage(userId, added.id, added.word, added.notes);
     onDraftChange(EMPTY_DRAFT);
     setAddedId(added.id);
     showSide('word');

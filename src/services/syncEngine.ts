@@ -130,7 +130,6 @@ class SyncEngine {
         notes: word.notes ?? null,
         phonetic: word.phonetic ?? null,
         audio_url: word.audio_url ?? null,
-        image_url: word.image_url ?? null,
       }));
       const { error } = await send(() => supabase.from(TABLE).upsert(rows).abortSignal(signal));
       if (!error) {
