@@ -7,7 +7,7 @@ import {
   useTransform,
   type PanInfo,
 } from 'framer-motion';
-import { Check, Pencil, Plus, RotateCcw, Volume2 } from 'lucide-react';
+import { Check, Pencil, Plus, RotateCcw, Volume2, X } from 'lucide-react';
 import { ipaToPortuguese, speakWord } from '../lib/pronunciation';
 import CardField from './CardField';
 import FlipCard, { CardBack } from './FlipCard';
@@ -22,17 +22,23 @@ interface SwipeCardProps {
   onTurn: () => void;
   onAnswer: (remembered: boolean) => void;
   onSaveMeaning: (meaning: string) => void;
+  onHideImage: () => void;
 }
 
 /** A meaning this long can be taller than the screen: a finger on the card then scrolls the page. */
 const LONG_MEANING = 240;
 
-export default function SwipeCard({ word, hasNext, turned, exit, onTurn, onAnswer, onSaveMeaning }: SwipeCardProps) {
+export default function SwipeCard({ word, hasNext, turned, exit, onTurn, onAnswer, onSaveMeaning, onHideImage }: SwipeCardProps) {
   const prefersReducedMotion = useReducedMotion();
   const isPresent = useIsPresent();
   const meaning = word.notes ?? '';
   const ptGuide = ipaToPortuguese(word.phonetic);
   const [speaking, setSpeaking] = useState(false);
+  const [imageBroken, setImageBroken] = useState(false);
+
+  useEffect(() => {
+    setImageBroken(false);
+  }, [word.image_url]);
 
   const handleSpeak = async () => {
     setSpeaking(true);
@@ -145,6 +151,30 @@ export default function SwipeCard({ word, hasNext, turned, exit, onTurn, onAnswe
           back={
             <>
               <CardBack word={word.word} meaning={draft ?? meaning}>
+                {!editing && word.image_url && !imageBroken && (
+                  <div className="relative inline-flex mb-3 group">
+                    <img
+                      src={word.image_url}
+                      alt={word.word}
+                      loading="lazy"
+                      onError={() => setImageBroken(true)}
+                      className="w-28 h-[88px] object-cover rounded-xl border border-line bg-canvas"
+                    />
+                    <button
+                      type="button"
+                      onPointerDown={e => e.stopPropagation()}
+                      onClick={e => {
+                        e.stopPropagation();
+                        onHideImage();
+                      }}
+                      title="Hide image"
+                      aria-label="Hide image"
+                      className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-surface border border-line text-muted hover:text-ink shadow-sm flex items-center justify-center sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition-opacity"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
                 {editing ? (
                   <CardField
                     ref={fieldRef}
