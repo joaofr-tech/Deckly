@@ -125,7 +125,12 @@ class SyncEngine {
   private async push(words: WordItem[], signal: AbortSignal): Promise<WordItem[]> {
     if (words.length === 0) return [];
     if (words.length <= BATCH) {
-      const rows = words.map(({ sync_status, ...word }) => ({ ...word, notes: word.notes ?? null }));
+      const rows = words.map(({ sync_status, ...word }) => ({
+        ...word,
+        notes: word.notes ?? null,
+        phonetic: word.phonetic ?? null,
+        audio_url: word.audio_url ?? null,
+      }));
       const { error } = await send(() => supabase.from(TABLE).upsert(rows).abortSignal(signal));
       if (!error) {
         await wordsRepo.markWordsSynced(words);

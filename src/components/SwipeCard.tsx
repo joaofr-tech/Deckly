@@ -7,7 +7,8 @@ import {
   useTransform,
   type PanInfo,
 } from 'framer-motion';
-import { Check, Pencil, Plus, RotateCcw } from 'lucide-react';
+import { Check, Pencil, Plus, RotateCcw, Volume2 } from 'lucide-react';
+import { ipaToPortuguese, speakWord } from '../lib/pronunciation';
 import CardField from './CardField';
 import FlipCard, { CardBack } from './FlipCard';
 import type { WordItem } from '../types/word';
@@ -30,6 +31,17 @@ export default function SwipeCard({ word, hasNext, turned, exit, onTurn, onAnswe
   const prefersReducedMotion = useReducedMotion();
   const isPresent = useIsPresent();
   const meaning = word.notes ?? '';
+  const ptGuide = ipaToPortuguese(word.phonetic);
+  const [speaking, setSpeaking] = useState(false);
+
+  const handleSpeak = async () => {
+    setSpeaking(true);
+    try {
+      await speakWord(word.word, word.audio_url);
+    } finally {
+      setSpeaking(false);
+    }
+  };
 
   /** The meaning while it is being written. Leaving the field saves it. */
   const [draft, setDraft] = useState<string | null>(null);
@@ -102,7 +114,34 @@ export default function SwipeCard({ word, hasNext, turned, exit, onTurn, onAnswe
       >
         <FlipCard
           turned={turned}
-          front={<h2 className="word-display my-auto max-w-full font-semibold text-ink break-words">{word.word}</h2>}
+          front={
+            <>
+              <button
+                type="button"
+                onPointerDown={e => e.stopPropagation()}
+                onClick={e => {
+                  e.stopPropagation();
+                  void handleSpeak();
+                }}
+                title="Listen"
+                aria-label={`Listen to ${word.word}`}
+                className={`absolute top-3.5 right-3.5 sm:top-4 sm:right-4 w-9 h-9 rounded-lg flex items-center justify-center bg-canvas border border-line text-accent hover:bg-subtle active:scale-95 transition ${
+                  speaking ? 'opacity-70' : ''
+                }`}
+              >
+                <Volume2 className="w-4 h-4" />
+              </button>
+              <div className="my-auto max-w-full flex flex-col items-center">
+                <h2 className="word-display max-w-full font-semibold text-ink break-words">{word.word}</h2>
+                {word.phonetic && (
+                  <div className="mt-2.5 flex flex-col items-center gap-0.5">
+                    <span className="text-[13px] font-medium text-secondary">{word.phonetic}</span>
+                    {ptGuide && <span className="text-[13px] italic text-muted">{ptGuide}</span>}
+                  </div>
+                )}
+              </div>
+            </>
+          }
           back={
             <>
               <CardBack word={word.word} meaning={draft ?? meaning}>

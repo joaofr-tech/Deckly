@@ -36,8 +36,31 @@ export const wordsRepo = {
   },
 
   saveSchedule: (id: string, schedule: Schedule) => change(id, schedule),
-  updateWord: (id: string, word: string, notes?: string) =>
-    change(id, { word: word.trim(), notes: notes?.trim() || undefined }),
+  async updateWord(id: string, word: string, notes?: string): Promise<void> {
+    const trimmed = word.trim();
+    await db.words.where('id').equals(id).modify(existing => {
+      const updated_at = new Date(Math.max(now(), Date.parse(existing.updated_at) + 1)).toISOString();
+      const wordChanged = existing.word !== trimmed;
+      Object.assign(
+        existing,
+        scheduleOf(existing),
+        { status: 'active', word: trimmed, notes: notes?.trim() || undefined },
+        wordChanged ? { phonetic: null, audio_url: null } : {},
+        { updated_at, sync_status: 'pending_sync' }
+      );
+    });
+  },
+  async savePronunciation(id: string, expectedWord: string, phonetic: string | null, audio_url: string | null): Promise<boolean> {
+    let saved = false;
+    await db.words.where('id').equals(id).modify(existing => {
+      if (existing.is_deleted || existing.word !== expectedWord) return;
+      if (existing.phonetic === phonetic && existing.audio_url === audio_url) return;
+      const updated_at = new Date(Math.max(now(), Date.parse(existing.updated_at) + 1)).toISOString();
+      Object.assign(existing, scheduleOf(existing), { status: 'active', phonetic, audio_url, updated_at, sync_status: 'pending_sync' });
+      saved = true;
+    });
+    return saved;
+  },
   deleteWord: (id: string) => change(id, { is_deleted: true }),
   undoDelete: (id: string) => change(id, { is_deleted: false }),
 
