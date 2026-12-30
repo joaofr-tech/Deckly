@@ -2,6 +2,7 @@ import { memo, useState, type FormEvent } from 'react';
 import { Pencil, Search, Trash2, X } from 'lucide-react';
 import { wordsRepo } from '../db/wordsRepository';
 import { whenOf } from '../lib/schedule';
+import { enrichWordPronunciation } from '../services/pronunciationService';
 import { syncEngine } from '../services/syncEngine';
 import UndoNotice from './UndoNotice';
 import type { WordItem } from '../types/word';
@@ -34,8 +35,13 @@ function WordList({ userId, words = [], time }: WordListProps) {
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     if (!edited?.word.trim()) return;
-    await wordsRepo.updateWord(edited.id, edited.word, edited.notes);
+    const previous = words.find(w => w.id === edited.id);
+    const trimmed = edited.word.trim();
+    await wordsRepo.updateWord(edited.id, trimmed, edited.notes);
     syncEngine.triggerDebouncedSync(userId);
+    if (previous && previous.word !== trimmed) {
+      void enrichWordPronunciation(userId, edited.id, trimmed, true);
+    }
     setEdited(null);
   };
 

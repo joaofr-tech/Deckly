@@ -20,6 +20,8 @@ export type WordItem = { [K in keyof Schedule]?: Schedule[K] | null } & {
   user_id: string;
   word: string;
   notes?: string | null;
+  phonetic?: string | null;
+  audio_url?: string | null;
   status: WordStatus;
   created_at: string;
   updated_at: string;

@@ -93,4 +93,23 @@ describe('StudyDeck', () => {
       expect(graduatedAgain?.interval_days).toBe(1);
     });
   });
+
+  it('shows IPA, Portuguese guide, and listen button on the front without flipping when tapped', async () => {
+    const item = await wordsRepo.addWord('user-1', 'pill', 'comprimido');
+    await wordsRepo.savePronunciation(item.id, 'pill', '/pɪl/', null);
+
+    render(<LiveStudyDeck />);
+
+    await waitFor(() => {
+      expect(screen.getByText('/pɪl/')).toBeVisible();
+      expect(screen.getByText('píu')).toBeVisible();
+    });
+
+    const listenBtn = screen.getByRole('button', { name: /listen to pill/i });
+    expect(listenBtn).toBeVisible();
+    fireEvent.click(listenBtn);
+
+    // Clicking the audio button must not flip the card to the meaning side.
+    expect(screen.getByText('comprimido')).not.toBeVisible();
+  });
 });

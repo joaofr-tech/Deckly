@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Check, Plus } from 'lucide-react';
 import { wordsRepo } from '../db/wordsRepository';
 import { answer, nextReview, pickWord, scheduleOf, waitOf, wordsForToday } from '../lib/schedule';
 import { now } from '../lib/serverClock';
+import { enrichWordPronunciation } from '../services/pronunciationService';
 import { syncEngine } from '../services/syncEngine';
 import Button from './Button';
 import SwipeCard from './SwipeCard';
@@ -48,6 +49,12 @@ export default function StudyDeck({ userId, words, time, onNavigateToAdd }: Stud
     const next = undone ?? pickWord(words, now(), shown?.id);
     setShown(next ? { id: next.id, key: keyOf(next), chance: Math.random(), turned: false } : null);
   }, [words, time, card]);
+
+  // Fill in IPA + dictionary audio automatically for words added offline or before this feature existed.
+  useEffect(() => {
+    if (!card || card.phonetic || card.audio_url) return;
+    void enrichWordPronunciation(userId, card.id, card.word);
+  }, [userId, card?.id, card?.word, card?.phonetic, card?.audio_url]);
 
   const turn = () => setShown(s => s && { ...s, turned: !s.turned });
 
