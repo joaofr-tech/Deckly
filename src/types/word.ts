@@ -22,6 +22,8 @@ export type WordItem = { [K in keyof Schedule]?: Schedule[K] | null } & {
   notes?: string | null;
   phonetic?: string | null;
   audio_url?: string | null;
+  /** Reference photo URL for the back of the card. '' means the user hid it manually. */
+  image_url?: string | null;
   status: WordStatus;
   created_at: string;
   updated_at: string;

@@ -2,7 +2,7 @@ import { memo, useState, type FormEvent } from 'react';
 import { Pencil, Search, Trash2, X } from 'lucide-react';
 import { wordsRepo } from '../db/wordsRepository';
 import { whenOf } from '../lib/schedule';
-import { enrichWordPronunciation } from '../services/pronunciationService';
+import { enrichWordImage, enrichWordPronunciation } from '../services/pronunciationService';
 import { syncEngine } from '../services/syncEngine';
 import UndoNotice from './UndoNotice';
 import type { WordItem } from '../types/word';
@@ -41,6 +41,9 @@ function WordList({ userId, words = [], time }: WordListProps) {
     syncEngine.triggerDebouncedSync(userId);
     if (previous && previous.word !== trimmed) {
       void enrichWordPronunciation(userId, edited.id, trimmed, true);
+      void enrichWordImage(userId, edited.id, trimmed, edited.notes, true);
+    } else if (previous && (previous.notes ?? '') !== edited.notes.trim() && previous.image_url !== '') {
+      void enrichWordImage(userId, edited.id, trimmed, edited.notes, true);
     }
     setEdited(null);
   };
